@@ -5,6 +5,8 @@ LABEL org.opencontainers.image.title="Pixel Layer Studio" \
       org.opencontainers.image.source="https://github.com/zhangran653/pixel-layer-studio" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
+# The static server listens on 8080 with an empty capability bounding set.
+RUN if [ -n "$(getcap /usr/bin/caddy)" ]; then setcap -r /usr/bin/caddy; fi
 WORKDIR /srv
 COPY *.html *.css *.js *.mjs *.md *.json *.png *.webp *.gif LICENSE ./
 COPY packs/ ./packs/

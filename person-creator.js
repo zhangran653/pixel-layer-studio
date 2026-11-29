@@ -173,13 +173,22 @@ const createLayerCharacterStudio = () => {
     const a=document.createElement('a'); a.href=url; a.download=doc.id+'.json';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
+  function recipeName(label) {
+    if([...label].length<=48) return label;
+    // Recipe names are limited to 48 characters. Keep whole visible traits in a shorter name.
+    const lead=label.split(' · ')[0];
+    return [...lead].length<=48 ? lead : [...lead].slice(0,48).join('').replace(/\s+\S*$/u,'').trimEnd();
+  }
   function random(source,opts) {
     const locks=[...settings.locks];
     const base=settings.locks.has('body')?source.base:settings.locks.has('hair') && Object.hasOwn(L.nurseryHair,source.parts.hair)?'baby':settings.base || undefined;
     const doc=L.randomCharacter({source,locks,base,...opts});
     const traits=L.visibleFeatures(doc).titles[0];
-    doc.label=(traits && (I.lang==='en' ? I.englishName('people',{label:traits}) : traits)) || t('新人物','New character');
-    if([...doc.label].length>48 || (I.lang==='en' && /[\u3400-\u9fff]/u.test(doc.label))) doc.label=t('新人物','New character')+' '+doc.id.slice(-5);
+    let label=traits && I.name('people',{label:traits});
+    if(!label || (I.lang==='en' && /[\u3400-\u9fff]/u.test(label))) {
+      label=[I.option(doc.parts.hair,L.slots.hair[doc.parts.hair]),I.option(doc.parts.top,L.slots.top[doc.parts.top])].join(' · ');
+    }
+    doc.label=recipeName(label);
     return doc;
   }
   function open(raw,mode,onUse) {
@@ -187,8 +196,7 @@ const createLayerCharacterStudio = () => {
     previous=mode==='random'?structuredClone(raw):null;candidates=[];
     draft=mode==='random' ? random(raw,seedOptions()) : structuredClone(raw);
     if(mode==='edit') {
-      const translated=I.name('people',draft);
-      if([...translated].length<=48) draft.label=translated;
+      draft.label=recipeName(I.name('people',draft));
       draft.id=L.newId();
     }
     model=L.build(draft);commit=onUse;group=mode==='random'?'random':'form';angle=18;near=false;

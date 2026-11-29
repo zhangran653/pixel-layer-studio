@@ -148,6 +148,9 @@ async function main() {
   await ev('fire("query","");el("pager").lastChild.click();el("grid").firstChild.click()');
   await until('el("grid").querySelector("[aria-pressed=true]")?.dataset.id===cards()[0]');
   const enActor=await ev('cards()[0]');
+  await ev('el("edit-person").click()');
+  assert.ok(await ev('el("creator-name").value.length<=48 && !/[\\u3400-\\u9fff]/u.test(el("creator-name").value)'));
+  await ev('el("close-creator").click()');
   await ev('el("person-actions").click()');await until('!el("return-person").hidden');
   await ev('fire("language","zh","change");el("return-person").click()');
   await until('el("grid").querySelector("[aria-pressed=true]")?.dataset.id==='+JSON.stringify(enActor)+' && el("pager").querySelector("select").value==="2" && el("language").value==="zh"');
