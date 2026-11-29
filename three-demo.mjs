@@ -29,9 +29,8 @@ function lightClearing(scene) {
   scene.add(sun, sun.target);
 }
 
-function showcases(motion,characters) {
-  const params=LayerDrafts.previewParams(location);
-  LayerDrafts.restore(params);
+function showcases(motion,characters,trial) {
+  const params=new URLSearchParams(location.search);
   const collections={family:'Family time',play:'After school',work:'Office at camp',morning:'Morning routine',study:'Study time',house:'Afternoon chores',training:'Warm-up',neighbors:'Meeting neighbours',nursery:'Play with baby',music:'Weekend rehearsal',outdoors:'Going out',office:'Developer’s workday',shop:'Market opening',trip:'Guided outing',manuscript:'Writing in the old town',moon:'Moonlit star chart',orbit:'Spaceport inspection',airstrip:'Airfield duty'};
   const choices = new Map();
   const register = (key, label, score) =>
@@ -43,19 +42,21 @@ function showcases(motion,characters) {
   });
   for (const [key, label] of Object.entries(motion.presetLabels)) register(key, LayerLocale.text(label,collections[key] || label), motion.presets[key]);
   const scene=PinePresets.scenes.get(params.get('scene'));
-  if(scene) register('studio',LayerLocale.name('scenes',scene),scene.score);
+  if(trial) {
+    for(const recipe of trial.recipes) characters.set(recipe.id,PineLooks.build(recipe));
+    register('studio',LayerLocale.name('actions',motion.actions.get(trial.step.action)),{version:1,loop:true,steps:[trial.step]});
+  } else if(scene) register('studio',LayerLocale.name('scenes',scene),scene.score);
   else {
-    const clip=motion.actions.get(params.get('action')), actor=LayerDrafts.person(params.get('actor'));
+    const clip=motion.actions.get(params.get('action')), actor=PinePresets.person(params.get('actor'));
     if(clip && PinePresets.compatible(clip,actor)) {
-      const {step,cast}=LayerDrafts.action(clip,actor,params.get('partner'));
-      for(const member of cast) characters.set(member.id,member);
+      const {step}=LayerDrafts.action(clip,actor,params.get('partner'));
       register('studio',LayerLocale.name('actions',clip),{version:1,loop:true,steps:[step]});
     }
   }
   return choices;
 }
 
-export function startClearing(motion) {
+export function startClearing(motion,trial) {
   const id = (key) => document.getElementById(key);
   const canvas = id('clearing'),
     select = id('showcase'),
@@ -112,7 +113,7 @@ export function startClearing(motion) {
   }
   home();
   const characters=new Map(motion.characters);
-  const choices=showcases(motion,characters);
+  const choices=showcases(motion,characters,trial);
   const cast = createPineCast(THREE, {...motion,characters}, { detail: 'figure' });
   cast.group.rotation.y = -2.27;
   scene.add(cast.group);
@@ -151,7 +152,7 @@ export function startClearing(motion) {
     const cue = plan.locate(time);
     id('clip-label').textContent = cue ? LayerLocale.name('actions',cue.clip) : LayerLocale.text('空编排','Empty sequence');
     id('cast-label').textContent = cue
-      ? cue.step.actors.map((key) => LayerLocale.name('people',LayerDrafts.person(key)?.recipe || characters.get(key))).join(LayerLocale.text('与',' & '))
+      ? cue.step.actors.map((key) => LayerLocale.name('people',PinePresets.person(key)?.recipe || characters.get(key)?.recipe || characters.get(key))).join(LayerLocale.text('与',' & '))
       : LayerLocale.text('可以在动作工坊添加第一段','Add a first action to this sequence.');
     slider.max = plan.duration || 1;
     slider.value = time;

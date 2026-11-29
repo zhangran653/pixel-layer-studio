@@ -1,6 +1,8 @@
 .three-shell {
   width: min(1240px, 100%);
 }
+.trial-embed [data-app-nav], .trial-embed .page-heading { display: none; }
+.trial-embed .three-shell { margin: 0 auto; padding: 0; }
 .three-panel {
   overflow: hidden;
   border: 1px solid var(--edge);

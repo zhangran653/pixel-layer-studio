@@ -16,7 +16,7 @@ Pixel Layer Studio is an open-source pixel art workshop for making characters, d
 2. **Shape the profile and try an outfit.** In **Head & profile**, turn the head sideways to see how nose-to-lip distance, chin projection and chin roundness affect its silhouette. In **Hair & clothes**, change individual pieces or borrow another character’s outfit. To explore variations, use **Random settings** to keep the hair and clothes, then **Compare four faces**. [Roll a character](https://pixel.bestranran.ren/?lang=en#view=people&edit=random)
 3. **Try the character in an action.** Choose **Use this character**, then **Find actions for this character**. Returning takes you to the same character and gallery page. Trying another look replaces the current preview. The public gallery, search results and casting lists show only the presets shipped with the project.
 
-Visitor-created characters stay in the browser. Choose **Download JSON** to keep a recipe on your device and **Import JSON** to edit it again. You can also share a preview by copying its URL. The recipes for the current cast travel in the fragment after `#`, which the recipient’s browser reads locally.
+Randomized, customized and imported characters live only in the open page. **Refreshing or closing it clears the character**, including a trial in the action player or 3D preview. To keep or share a character, choose **Download JSON** before refreshing. Open the file with **Import JSON** to use it again. Links open the published presets.
 
 <details>
 <summary>See the head and profile controls in the editor</summary>

@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{
   requests.push({method:req.method,url:req.url});
   const file=path.join(root,new URL(req.url,'http://localhost').pathname);
   if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){res.writeHead(404).end();return;}
-  const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.zip':'application/zip'}[path.extname(file)];
+  const type={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.zip':'application/zip'}[path.extname(file)];
   res.setHeader('Content-Type',type || 'application/octet-stream');fs.createReadStream(file).pipe(res);
 });
 let browser,socket,serial=0;
@@ -168,7 +168,10 @@ async function main() {
   await ev('document.querySelector(".face-choices button").click();el("roll-undo").click();el("creator-roll").click();tab("colour")');
   assert.equal(await ev('el("edit-hair").value'),'#924a34');
   await ev('tab("random");el("roll-undo").click();fire("creator-name","Aster");el("creator-use").click()');await until('el("selection").textContent==="Aster"');
-  const custom=await ev('new URLSearchParams(location.hash.slice(1)).get("actor")');
+  const trialKey=await ev('new URLSearchParams(location.hash.slice(1)).get("actor")');
+  const custom=await ev('LayerDrafts.person('+JSON.stringify(trialKey)+').id');
+  assert.notEqual(trialKey,custom);
+  assert.ok(await ev('!location.href.includes("looks=") && !location.href.includes("Aster")'));
   const fileDir=path.join(temp,'downloads');fs.mkdirSync(fileDir);
   await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:fileDir});
   await ev('el("export-person").click()');
@@ -179,13 +182,22 @@ async function main() {
   assert.equal(recipe.shape.chinProjection,.25);assert.equal(recipe.shape.jawNeck,-.31);assert.equal(recipe.parts.bag,'school-pack');
   assert.equal(recipe.identity.role,'Cloud reader');assert.match(recipe.baseNotice,/MIT License/);
   const customPage=await ev('location.href');
+  await ev('document.querySelector(".three-view").click()');
+  await until('el("trial-preview").open && el("trial-preview").querySelector("iframe").contentDocument?.body?.classList.contains("trial-embed")');
+  const previewFrame=await ev('(() => {const frame=el("trial-preview").querySelector("iframe");return {src:frame.src,hasCast:Object.hasOwn(frame,"trialCast")};})()');
+  const previewURL=new URL(previewFrame.src);
+  assert.deepEqual([...previewURL.searchParams.keys()].sort(),['lang','play','show']);
+  assert.equal(previewURL.hash,'');
+  assert.equal(previewFrame.hasCast,false);
+  await ev('el("close-trial-preview").click()');
+  await until('!el("trial-preview").querySelector("iframe") && el("selection").textContent==="Aster"');
   await ev('el("person-actions").click()');await until('el("details").innerText.includes("Aster") && !!el("play")');
-  await send('Page.reload',{ignoreCache:true});await until('el("details")?.innerText.includes("Aster") && !el("return-person").hidden');
+  assert.ok(await ev('!el("return-person").hidden && [...document.links].every(a=>!a.href.includes("looks="))'));
   await ev('el("return-person").click()');await until('el("selection").textContent==="Aster"');
   assert.equal(await ev('location.href'),customPage);
   // Each accepted preview replaces its predecessor without adding catalogue entries or history records.
   const historyLength=await ev('history.length');
-  let previous=custom;
+  let previous=trialKey;
   for(let i=0;i<6;i++) {
     const name='Temporary audition '+i;
     await ev('el("random-person").click();fire("creator-name",'+JSON.stringify(name)+');el("creator-use").click()');
@@ -193,32 +205,33 @@ async function main() {
     assert.ok(await ev('!LayerDrafts.person('+JSON.stringify(previous)+')'));
     previous=await ev('new URLSearchParams(location.hash.slice(1)).get("actor")');
     assert.deepEqual(await ev('[PinePresets.people.size,PineMotion.characters.size]'),registrySizes);
-    assert.equal(await ev('JSON.parse(new URLSearchParams(location.hash.slice(1)).get("looks")).length'),1);
+    assert.equal(await ev('new URLSearchParams(location.hash.slice(1)).has("looks")'),false);
     assert.equal(await ev('history.length'),historyLength);
   }
   assert.equal(await ev('el("total").textContent'),registrySizes[0]+' presets');
-  assert.ok(await ev('el("description").textContent.includes("Temporary preview")'));
+  assert.ok(await ev('el("description").textContent.includes("cleared on refresh")'));
   await ev('fire("query","Temporary audition")');assert.deepEqual(await ev('cards()'),[]);
   await ev('fire("query","");el("person-actions").click()');await until('!!el("play")');
   await ev('el("details").querySelector(".cast-row button").click();fire("pick-query","Temporary audition")');
   assert.equal(await ev('el("pick-list").querySelectorAll("button[data-id]").length'),0);
   await ev('el("dismiss").click()');
 
-  // A shared duet can restore both guests. An unrelated recipe in its fragment never joins the cast.
-  const guest={...await ev('PinePresets.people.get("look_workshop_mother")'),id:'look_guest_parent',label:'Guest parent'};
-  const unused={...guest,id:'look_unselected_guest'};
-  const duet=new URLSearchParams({view:'actions',actor:custom,partner:guest.id,action:'cradle',lang:'en',
-    looks:JSON.stringify([recipe,guest,unused])});
-  await navigate(base+'index.html#'+duet,'el("details").innerText.includes("Guest parent") && el("details").innerText.includes("Aster")');
+  // Staying in this document preserves a trial. Reloading an action or opening a copied URL clears it.
+  await ev('document.querySelector(".three-view").click()');await until('el("trial-preview").open');
+  await send('Page.reload',{ignoreCache:true});
+  await until('!!el("play") && !el("trial-preview").open && el("return-person").hidden && !location.href.includes("trial_")');
+  assert.ok(await ev('!el("details").innerText.includes("Temporary audition") && !LayerDrafts.person('+JSON.stringify(previous)+')'));
+  await navigate(customPage,'el("title").textContent==="Characters" && !location.href.includes("trial_")');
+  assert.ok(await ev('!el("selection").textContent.includes("Aster") && !LayerDrafts.person('+JSON.stringify(custom)+')'));
+
+  // Old fragments are removed without restoring guest recipes. Built-in action links still work.
+  const guest={...recipe,id:'look_retired_guest',label:'Retired guest'};
+  const oldFrom=new URLSearchParams({view:'people',actor:custom,looks:JSON.stringify([recipe])});
+  const oldDuet=new URLSearchParams({view:'actions',actor:custom,partner:guest.id,action:'cradle',lang:'en',
+    from:oldFrom.toString(),looks:JSON.stringify([recipe,guest])});
+  await navigate(base+'index.html#'+oldDuet,'el("title").textContent==="Actions" && !!el("play") && !location.href.includes("looks")');
+  assert.ok(await ev('!LayerDrafts.person("look_retired_guest") && !el("details").innerText.includes("Aster") && el("return-person").hidden'));
   assert.deepEqual(await ev('[PinePresets.people.size,PineMotion.characters.size]'),registrySizes);
-  assert.ok(await ev('!LayerDrafts.person("look_unselected_guest")'));
-  const handoff=new URL(await ev('document.querySelector(".three-view").href'));
-  const fragment=new URLSearchParams(handoff.hash.slice(1));
-  assert.equal(fragment.get('actor'),custom);assert.equal(fragment.get('partner'),guest.id);
-  assert.deepEqual(JSON.parse(fragment.get('looks')).map(d=>d.id),[custom,guest.id]);
-  assert.ok(!['actor','partner','looks'].some(k=>handoff.searchParams.has(k)));
-  await navigate(base+'index.html#view=people&lang=en','el("title").textContent==="Characters"');
-  assert.ok(await ev('!LayerDrafts.person('+JSON.stringify(custom)+') && !LayerDrafts.person("look_guest_parent")'));
   assert.deepEqual(await ev('storageTouches'),[]);
   // Import on a fresh file page, reusing a built-in ID without replacing that preset.
   await navigate(file+'?lang=en#view=people','el("title").textContent==="Characters" && cards().length===9');
@@ -228,17 +241,19 @@ async function main() {
   await ev('upload('+JSON.stringify(JSON.stringify(importData))+')');await until('el("creator").open');
   await ev('el("creator-use").click()');await until('el("selection")?.textContent==="Imported Aster"');
   assert.ok(await ev('PinePresets.people.get("look_court_club").base!=="baby" && new URLSearchParams(location.hash.slice(1)).get("actor")!=="look_court_club"'));
-  await send('Page.reload',{ignoreCache:true});await until('el("selection")?.textContent==="Imported Aster"');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await ev('el("edit-person").click();document.querySelector("#creator-tabs [data-key=clothes]").click()');
   assert.ok(await ev('el("edit-outfit").options.length>=60 && el("edit-borrow").options.length>=500 && document.documentElement.scrollWidth<=innerWidth && el("creator").scrollWidth<=el("creator").clientWidth'));
   await ev('fire("edit-outfit","cn-qipao","change")');
   assert.ok(await ev('!!el("edit-skirt-ease") && !el("creator-status").textContent'));
   assert.deepEqual(await ev('storageTouches'),[]);assert.deepEqual(errors,[]);
+  await send('Page.reload',{ignoreCache:true});
+  await until('!!el("selection") && el("title").textContent==="Characters" && !el("creator").open && !location.href.includes("trial_")');
+  assert.ok(await ev('!el("selection").textContent.includes("Imported Aster") && cards().every(id=>PinePresets.people.has(id))'));
   await navigate(base+'index.html?lang=zh#view=people&edit=random','el("creator").open && !!el("edit-random-age")');
   await ev('el("close-creator").click()');assert.deepEqual(errors,[]);
   assert.ok(requests.every(r=>['GET','HEAD'].includes(r.method) && !r.url.includes('looks=') && !r.url.includes(custom)));
-  console.log('Character studio passed · fixed preset counts, temporary previews, bilingual search, random locks, face auditions, shape controls, shared casts, JSON exchange and restored actions.');
+  console.log('Character studio passed · fixed preset counts, temporary previews, bilingual search, random locks, face auditions, shape controls, JSON exchange and expiring trials across reloads and copied links.');
   console.log('Preset gallery passed · desktop and mobile, HTTP and file links, filtered page and original actor return after recasting or reload, browser back/forward, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{

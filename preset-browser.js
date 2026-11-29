@@ -48,11 +48,11 @@
   function link(text,values) {
     const a=make('a',text); a.href=hash(values); return a;
   }
-  function hash(values,withDrafts=true) {
+  function hash(values) {
     const p=new URLSearchParams();
-    for(const [k,v] of Object.entries(values)) if(v!==undefined && v!==null && v!=='' && k!=='list' && k!=='looks') p.set(k,v);
+    for(const [k,v] of Object.entries(values)) if(v!==undefined && v!==null && v!=='' && k!=='list' && k!=='looks')
+      p.set(k,k==='actor' || k==='partner' ? drafts.routeId(v) : v);
     p.set('lang',I.lang);
-    if(withDrafts) drafts.attach(p);
     return '#'+p.toString();
   }
   function readPeopleList(p) {
@@ -65,14 +65,14 @@
     return list;
   }
   function read() {
-    const q=new URLSearchParams(location.search), f=new URLSearchParams(location.hash.slice(1));
-    const p=f.has('view') ? f : q;
-    I.set(I.detect(new URL(location.href),navigator.languages || [navigator.language]));
-    if(!drafts.restore(p)) $('file-status').textContent=t('链接中的人物配方无效。','This link contains an invalid character recipe.');
+    const url=drafts.pageURL(), f=new URLSearchParams(url.hash.slice(1));
+    const p=f.has('view') ? f : url.searchParams;
+    I.set(I.detect(url,navigator.languages || [navigator.language]));
+    drafts.retain(p);
     const view=p.get('view') || (p.has('scene')?'world':'people');
     const actor=drafts.person(p.get('actor') || p.get('person') || p.get('preset'))?.id;
     const from=new URLSearchParams(p.get('from') || '');
-    if(from.has('view')) {from.delete('looks');from.set('lang',I.lang);}
+    if(from.has('view')) from.set('lang',I.lang);
     return {view:Object.hasOwn(sections,view)?view:'people',actor,partner:drafts.person(p.get('partner'))?.id,
       action:M.actions.has(p.get('action'))?p.get('action'):undefined,
       scene:P.scenes.has(p.get('scene'))?p.get('scene'):undefined,item:W.items.has(p.get('item'))?p.get('item'):undefined,
@@ -109,16 +109,17 @@
   }
   function syncPeopleLinks() {
     const address=hash(peopleAddress(actor.id));
-    const from=hash(peopleAddress(actor.id),false).slice(1);
+    const from=address.slice(1);
     if(location.hash!==address) history.replaceState(history.state,'',address);
     $('main-nav').querySelector('[data-view="people"]').href=address;
     for(const a of document.querySelectorAll('#person-actions, #main-nav [data-view="actions"]')) {
       const target=new URLSearchParams(a.hash.slice(1));
-      target.set('from',from); drafts.attach(target);
+      target.set('from',from);
       a.hash=target.toString();
     }
   }
   function update() {
+    if($('trial-preview').open) $('trial-preview').close();
     const old=route; route=read();
     I.applyStatic(); $('language').value=I.lang;
     $('skill-guide').href='skills/pixel-layer-studio/'+t('guide.zh-CN.md','SKILL.md');
@@ -392,7 +393,7 @@
       const doc=actor.recipe;
       title.textContent=named('people',doc);
       const traits=[P.ages[doc.base],W.realms[doc.identity?.era],PineLooks.library.series[doc.identity?.series]].filter(Boolean).map(cat);
-      if(drafts.has(doc.id)) traits.unshift(t('临时试用','Temporary preview'));
+      if(drafts.has(doc.id)) traits.unshift(t('临时人物，刷新即清除','Temporary character · cleared on refresh'));
       desc.textContent=traits.join(' · ');
       frameModes([['全身',()=>{face=false;buildInspector();paint();},!face],['头像',()=>{face=true;buildInspector();paint();},face]]);
       const palette=make('div',undefined,'swatches'); palette.setAttribute('aria-label',t('服装及头发配色','Clothing and hair colours'));
@@ -403,7 +404,7 @@
       const available=M.findActions(actor,{eitherRole:true});
       const action=available.find(c=>c.id===route.action) || available.find(c=>c.id===(doc.base==='baby'?'cradle':'wave')) || available[0];
       const a=link(ui('用此人物选动作 →'),{view:'actions',actor:doc.id,action:action.id,scope:'actor',partner:route.partner,
-        from:hash(peopleAddress(doc.id),false).slice(1)});
+        from:hash(peopleAddress(doc.id)).slice(1)});
       a.id='person-actions'; a.className='primary'; controls.append(a,make('small',t(available.length+' 段可演',available.length+' compatible actions')));
     } else if(shelf==='actions') {
       title.textContent=named('actions',clip);desc.textContent=[cat(M.domainLabels[clip.domain]),cat(clip.group),seconds(clip.seconds),ui(clip.roles.length===2?'双人':'单人')].filter(Boolean).join(' · ');
@@ -459,21 +460,32 @@
       }
     }
     if(location.protocol!=='file:' && shelf!=='items' && (shelf!=='actions' || take)) {
-      const page=new URL('three.html',location.href);
-      const params=shelf==='scenes' ? {scene:scene.id,from:'world'} : {
-        actor:actor.id,action:shelf==='people'?'idle':clip.id,from:shelf==='people'?'atelier':'studio'};
-      if(take?.cast.length===2) params.partner=take.cast.find(p=>p.id!==actor.id).id;
-      const handoff=new URLSearchParams();
-      for(const key of ['actor','partner']) if(drafts.has(params[key])) {
-        handoff.set(key,params[key]);delete params[key];
+      const trial=shelf==='people' ? drafts.has(actor.id) : take?.cast.some(member=>drafts.has(member.id));
+      if(trial) {
+        const three=button(t('三维预览','3D preview'),()=>openTrialPreview(take || drafts.action(M.actions.get('idle'),actor)));
+        three.className='three-view';controls.append(three);
+      } else {
+        const page=new URL('three.html',location.href);
+        const params=shelf==='scenes' ? {scene:scene.id,from:'world'} : {
+          actor:actor.id,action:shelf==='people'?'idle':clip.id,from:shelf==='people'?'atelier':'studio'};
+        if(take?.cast.length===2) params.partner=take.cast.find(p=>p.id!==actor.id).id;
+        page.search=new URLSearchParams({...params,lang:I.lang,show:'studio',play:'0'});
+        const three=make('a',ui('三维预览 ↗'),'three-view');three.href=page;controls.append(three);
       }
-      if(handoff.size) page.hash=drafts.attach(handoff).toString();
-      page.search=new URLSearchParams({...params,lang:I.lang,show:'studio',play:'0'});
-      const three=make('a',ui('三维预览 ↗'),'three-view');three.href=page;controls.append(three);
     }
     preview.setAttribute('aria-label',title.textContent+t(' 可旋转预览',' · rotatable preview'));
     for(const id of ['turn-left','turn-right']) $(id).disabled=shelf==='actions' && !take;
   }
+  function openTrialPreview(selection) {
+    const frame=make('iframe'), dialog=$('trial-preview');
+    dialog.querySelector('iframe')?.remove();
+    frame.title=t('临时人物的三维预览','Temporary character in 3D');
+    frame.trialCast={step:selection.step,recipes:selection.cast.filter(member=>drafts.has(member.id)).map(member=>member.recipe)};
+    frame.src='three.html?'+new URLSearchParams({lang:I.lang,show:'studio',play:'0'});
+    dialog.append(frame);dialog.showModal();
+  }
+  $('close-trial-preview').onclick=()=>$('trial-preview').close();
+  $('trial-preview').onclose=()=>{if(!$('trial-preview').open) $('trial-preview').querySelector('iframe')?.remove();};
   let duration=1;
   function transport(seconds) {
     duration=seconds;
@@ -603,6 +615,12 @@
     update();if(resume && $('play'))togglePlay();
   };
   window.addEventListener('hashchange',update);
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted) return;
+    drafts.clear();
+    for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    update();
+  });
   new ResizeObserver(()=>{if(route && shelf!=='people' && shelf!=='skills') paint();}).observe($('picture'));
   update();
 })();

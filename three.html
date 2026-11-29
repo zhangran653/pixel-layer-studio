@@ -103,9 +103,16 @@
   </main>
   <script type="module">
     window.addEventListener('DOMContentLoaded', async () => {
+      let trial;
+      const frame=window.frameElement;
+      if(frame?.parentElement?.id==='trial-preview') {
+        document.body.classList.add('trial-embed');
+        trial=structuredClone(frame.trialCast);
+        delete frame.trialCast;
+      }
       try {
         const { startClearing } = await import('./three-demo.mjs');
-        startClearing(globalThis.PineMotion);
+        startClearing(globalThis.PineMotion,trial);
       } catch (error) {
         console.error(error);
         const status = document.getElementById('gl-status');

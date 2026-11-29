@@ -195,13 +195,13 @@
       clear() { back.length = forward.length = 0; group = null; sync(); }
     };
   }
-  const from = new URLSearchParams(location.search).get('from');
+  const params=current==='three' ? LayerDrafts.pageURL().searchParams : new URLSearchParams(location.search);
+  const from = params.get('from');
   const backLink = document.getElementById('preview-back');
   if (backLink && previewIds[from]) {
-    const params=LayerDrafts.previewParams(location);
     const selection=new URLSearchParams({view:{atelier:'people',studio:'actions',world:'world'}[from]});
     if(locale) selection.set('lang',locale.lang);
-    for(const key of ['actor','action','partner','scene','looks']) if(params.has(key)) selection.set(key,params.get(key));
+    for(const key of ['actor','action','partner','scene']) if(params.has(key)) selection.set(key,params.get(key));
     backLink.href='index.html#'+selection;
     backLink.textContent=locale?.lang==='en' ? 'Back to '+{atelier:'characters',studio:'actions',world:'world'}[from] : '返回'+{atelier:'人物图鉴',studio:'动作图鉴',world:'世界图鉴'}[from];
     backLink.addEventListener('click', e => {
