@@ -74,7 +74,7 @@ Rhubarb Lip Sync 的绘画说明分别画了说话时双唇用力闭合和停顿
 
 正面看到左右嘴角的间距。转到严格的 90°，横向能看到多少，取决于唇峰向前伸出多少、近侧嘴角绕向面颊多深，以及它们之间哪些部分露在外面。脸转动时，近侧面颊还会陆续挡住远侧唇线。
 
-Google 的 MediaPipe 提供带有固定顶点编号的脸部曲面和闭合的外唇轮廓。将原模型的 20 个外唇点做正交投影，得到正面宽度 4.912、45° 宽度 3.618、90° 宽度 1.696，侧面约为正面的 35%。这个数只描述这一张参考模型的外轮廓，测量没有模拟皮肤遮挡、动作或像素取整。Blanz 与 Vetter 用不同人脸上互相对应的曲面点共同描述造型。FLAME 进一步把静态脸形与下颌运动、表情分开处理。这里借用这些项目的定位方法，人物的曲面与切片仍由松溪自己的造型数据生成。[MediaPipe 参考曲面](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/modules/face_geometry/data/canonical_face_model.obj) · [外唇与眼睑的点序](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/python/solutions/face_mesh_connections.py) · [Blanz 与 Vetter，1999](https://shapemodelling.cs.unibas.ch/gravis-site-archive/Sigg99.html) · [FLAME，2017](https://flame.is.tue.mpg.de/)
+Google 的 MediaPipe 提供带有固定顶点编号的脸部曲面和闭合的外唇轮廓。将原模型的 20 个外唇点做正交投影，得到正面宽度 4.912、45° 宽度 3.618、90° 宽度 1.696，侧面约为正面的 35%。这个数只描述这一张参考模型的外轮廓，测量没有模拟皮肤遮挡、动作或像素取整。Blanz 与 Vetter 用不同人脸上互相对应的曲面点共同描述造型。FLAME 进一步把静态脸形与下颌运动、表情分开处理。这里借用这些项目的定位方法，人物的曲面与切片由本项目的造型数据生成。[MediaPipe 参考曲面](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/modules/face_geometry/data/canonical_face_model.obj) · [外唇与眼睑的点序](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/python/solutions/face_mesh_connections.py) · [Blanz 与 Vetter，1999](https://shapemodelling.cs.unibas.ch/gravis-site-archive/Sigg99.html) · [FLAME，2017](https://flame.is.tue.mpg.de/)
 
 原有立绘五官有两处结构脱节。固定 2600 至 2607 八名成人，逐项调整眼距、眼宽和嘴宽，每次比较 193 层、每层 97 个前脸深度样本，三项编辑都只移动了五官画法。眼睑下方仍使用同一片纵向几乎平直的曲面。嘴唇绕向脸侧的深度也和人物实际的嘴宽无关，2602 的嘴尤其容易在斜侧面形成一条横线。
 
@@ -124,12 +124,12 @@ Google 的 MediaPipe 提供带有固定顶点编号的脸部曲面和闭合的�
 
 ### 两套开源游戏美术的原始像素
 
-| 实际查看的素材 | 核对方法与结果 | 在松溪里如何使用 |
+| 实际查看的素材 | 核对方法与结果 | 在本项目中的用法 |
 | --- | --- | --- |
 | OpenTTD 14.1 与 OpenGFX，经营者头像 | 根据代码的 `CMFV_LIPS` 编号，从原图集裁出 849–858、859–870 共 22 个部件。每格为 92×119。排除透明索引 0，21 格的包围框完全重合，横向 28–64、纵向 67–86。另一格的左沿从 29 开始。放大后能看到上唇周围、嘴角转折和下巴的肤色。 | 嘴部可以有多种画法，同时共享鼻底、嘴角和颏部的位置。切片里的唇线、两侧的面颊转折、下唇下方的暗部共用一套嘴角坐标。[游戏部件定义](https://github.com/OpenTTD/OpenTTD/blob/14.1/src/company_manager_face.h) · [图集坐标](https://github.com/OpenTTD/OpenGFX/blob/bdea55136ab72c9acd69c8fc761bd8088398bef1/sprites/base/base-0805-faces.pnml) · [原始图集](https://github.com/OpenTTD/OpenGFX/blob/bdea55136ab72c9acd69c8fc761bd8088398bef1/sprites/png/gui/gui04.png) |
 | ElizaWy 的 LPC 人物表情 | 两份 `Expressions.png` 均为 12 列，每格 64×64。取正面行，用 RGBA 值比较默认表情与开心表情。两张基础头均为 20×19、292 个可见像素，分别只改变 38 和 41 个像素，外轮廓完全相同。愤怒表情分别只改 6 和 8 个像素。这些差异集中在眉眼一带。 | 游戏远景优先看整张脸的神态。保留较完整的上下唇明暗给近景，把原生尺寸全身图放在头像放大图旁边一起评。[第一套表情原图](https://github.com/ElizaWy/LPC/blob/f07f7f5892e67c932c68f70bb04472f2c64e46bc/Characters/Head/Head%2001%20-%20Feminine/Expressions.png) · [第二套表情原图](https://github.com/ElizaWy/LPC/blob/f07f7f5892e67c932c68f70bb04472f2c64e46bc/Characters/Head/Head%2002%20-%20Masculine/Expressions.png) |
 
-上表的数字描述这两套原画。松溪的图块、颜色和轮廓使用自己的切片生成器绘制。
+上表的数字描述这两套原画。本项目用切片生成器绘制图块、颜色和轮廓。
 
 ### 哪些关系值得一起控制
 

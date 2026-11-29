@@ -4,7 +4,7 @@
   const locale=globalThis.LayerLocale;
   if(locale) {locale.set(locale.detect(new URL(location.href),navigator.languages || [navigator.language]));locale.applyStatic();}
   const words={'人物':'People','动作':'Actions','世界':'World','三维预览':'3D preview','像素叠境':'Pixel Layer Studio','跳到工作区':'Skip to workspace','资源':'Resources',
-    '松溪步道':'Valley trail','人物切片':'Character slices','人体建模台':'Anatomy study','原画转切片实验':'Turnaround lab','形象规范':'Appearance standard','动作规范':'Motion standard','场景规范':'World standard','动作研究':'Motion notes'};
+    '山谷步道':'Valley trail','人物切片':'Character slices','人体建模台':'Anatomy study','原画转切片实验':'Turnaround lab','形象规范':'Appearance standard','动作规范':'Motion standard','场景规范':'World standard','动作研究':'Motion notes'};
   const tr=value=>locale?.lang==='en' ? words[value] || value : value;
   const pages = {
     atelier: ['人物', 'atelier.html'], studio: ['动作', 'studio.html'],
@@ -12,7 +12,7 @@
     ...(document.querySelector('[data-desk]') ? {three: ['三维预览', 'three.html']} : {})
   };
   const resources = [
-    ['松溪步道', 'trail.html'], ['人物切片', 'slice-study.html'], ['人体建模台', 'anatomy-study.html'], ['原画转切片实验', 'turnaround-lab.html'], ['形象规范', 'appearance-standard.html'],
+    ['山谷步道', 'trail.html'], ['人物切片', 'slice-study.html'], ['人体建模台', 'anatomy-study.html'], ['原画转切片实验', 'turnaround-lab.html'], ['形象规范', 'appearance-standard.html'],
     ['动作规范', 'motion-standard.html'], ['场景规范', 'world-standard.md'], ['动作研究', 'motion-notes.html'],
     ['GitHub', 'https://github.com/zhangran653/pixel-layer-studio']
   ];

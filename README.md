@@ -1,68 +1,68 @@
 # Pixel Layer Studio
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Open the studio](https://pixel.bestranran.ren/?lang=en)
+[Open the studio](https://pixel.bestranran.ren/?lang=en) · [简体中文](README.zh-CN.md)
 
-Build a character from stacked 2D pixel slices and turn it through 360°. Start from one of 501 looks or roll a new one. The same editable character can try on clothes, pose for a portrait, play a short action and appear in a Three.js scene.
+Pixel Layer Studio is an open-source pixel art workshop for making characters, dressing them and putting them in motion. Turn the figure in the terracotta jacket all the way around and you can see the braid, jacket and skirt from the back. The renderer projects stacked 2D pixel slices onto a Canvas 2D surface, using depth to decide which pixels are visible at each angle. The same character can change clothes and play the same action again.
 
-![A character preview beside the browsable gallery](preset-gallery-en.webp)
+![Character gallery with a full-body view of the terracotta-jacket character and a grid of looks to filter by age, outfit and collection](preset-gallery-en.webp)
 
-## Make a character
+## Start with one character
 
-1. Open **Characters**. Choose a preset and select **Customize character**, or select **Random character** to start with a new look.
-   [Open the customizer](https://pixel.bestranran.ren/?lang=en#view=people&edit=custom) · [Roll a character](https://pixel.bestranran.ren/?lang=en#view=people&edit=random)
-2. Change the build, facial features, hairstyle, outfit, accessories and colours. Use the portrait toggle and rotate the preview to check the profile.
-3. Select **Use this character**, then **Find actions for this character**. A duet supplies a compatible partner. Actions bring their own equipment.
-4. Select **Download JSON** to keep the editable recipe. **Import JSON** opens it in the studio again. The recipe includes its pack versions, required external parts and MIT notice.
+1. **Pick a look.** The gallery has 501 editable presets across adults, children, toddlers and babies. Select “Braided halo · terracotta frog-button jacket” and choose **Customize character** to follow this example. [Open this character in the editor](https://pixel.bestranran.ren/?lang=en#view=people&actor=look_silkloom_weft&edit=custom)
+2. **Shape the profile and try an outfit.** In **Head & profile**, turn the head sideways to see how nose-to-lip distance, chin projection and chin roundness affect its silhouette. In **Hair & clothes**, change individual pieces or borrow another character’s outfit. To explore variations, use **Random settings** to keep the hair and clothes, then **Compare four faces**. [Roll a character](https://pixel.bestranran.ren/?lang=en#view=people&edit=random)
+3. **Keep your version.** Choose **Use this character**, then **Find actions for this character**. Returning takes you to the same character and gallery page. **Download JSON** saves an editable recipe that you can reopen with **Import JSON**. You can also share the current character page URL to pass the look to someone else.
 
-The studio includes 33 shape controls and four figure ratios on compatible recipes, 66 complete outfits and 135 wearable options across 15 accessory slots. **Random settings** can lock body, skin, hair or clothing, specify an age and seed, roll just the face or compare four candidates.
+<details>
+<summary>See the head and profile controls in the editor</summary>
 
-Editing happens in the browser. Your recipes stay in the file you download. A custom character link also carries the selected cast in its URL fragment, so opening it in a new tab restores the look. Share that link when you want someone else to see the character. The **English / 中文** menu keeps the current selection and filters.
+![Portrait of the same character alongside sliders for face width, head depth, facial relief and nose-to-lip distance](studio-head-en.webp)
 
-## Explore
+</details>
 
-- **Characters** supports filters for age, era, collection, clothing, hairstyle, accessories, season and more. Returning from an action restores the original character and catalogue page. [Browse characters](https://pixel.bestranran.ren/?lang=en#view=people)
-- **Actions** includes 506 short clips covering daily life, movement, sports, work, fantasy and family play. Preview an action, change either performer and inspect the equipment. [Sports](https://pixel.bestranran.ren/?lang=en#view=actions&domain=sport) · [Cradle a baby](https://pixel.bestranran.ren/?lang=en#view=actions&actor=look_workshop_baby&action=cradle&scope=actor)
-- **World** includes 10 scenes and 93 objects. Orbit a scene, look inside a pavilion, climb stairs or inspect a prop in isolation. [World catalogue](https://pixel.bestranran.ren/?lang=en#view=world) · [Pavilion](https://pixel.bestranran.ren/?lang=en#view=world&scene=pavilion)
-- **Skills** offers a Codex skill and a CLI for reusing, combining or adding presets. The repository also exposes the skill in `.agents/skills/`. [Skill instructions](skills/pixel-layer-studio/SKILL.md) · [Download the ZIP](https://pixel.bestranran.ren/skills/pixel-layer-studio.zip)
+## Put a character in motion and explore a scene
 
-## Run locally
+| Lend a book | Rest in the pavilion |
+| --- | --- |
+| ![An adult bends their knees to hand an open book to a child. Both performers and the book are listed below the preview](studio-book-en.webp) | ![A child under a green-roofed pavilion, with a desk, a chair and a blossoming tree beside it](studio-pavilion-en.webp) |
+| This duet lasts 3.05 seconds. Scrub to about 1.5 seconds and turn to 270° to see the hands meet at the book. Try changing the partner. The clip provides the book for either cast. [Play the duet](https://pixel.bestranran.ren/?lang=en#view=actions&actor=look_silkloom_weft&partner=look_artclub_clay&action=lend-book) | Orbit the pavilion to see the roof and posts pass in front of the character. Choose **Interior** to lift the roof and hide the front posts, revealing the book and potted plant on the desk. [Explore the pavilion](https://pixel.bestranran.ren/?lang=en#view=world&scene=pavilion) |
 
-Open `index.html` directly for the 2D studio. For the full site, including Three.js, start an HTTP server at the repository root.
+<details>
+<summary>Look inside the pavilion from the same angle</summary>
+
+![Interior view from the same angle, showing the character on the raised floor, chair, open book and potted plant](studio-pavilion-inside-en.webp)
+
+</details>
+
+The library has 506 actions, each ten seconds or shorter, that you can sequence and loop. They range from typing, drinking water and cradling a baby to tennis, swimming and skiing. The world catalogue includes 93 objects you can inspect individually and ten assembled scenes. [Browse sports](https://pixel.bestranran.ren/?lang=en#view=actions&domain=sport) · [Browse the world](https://pixel.bestranran.ren/?lang=en#view=world)
+
+## Use it in your own project
+
+From the repository root, start a static server to use the full studio and Three.js preview. You can also open `index.html` directly for the 2D studio.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [English](http://127.0.0.1:8000/?lang=en) or [中文](http://127.0.0.1:8000/?lang=zh). The default follows the browser’s preferred supported language. The studio works without an account or a backend.
+[Local studio](http://127.0.0.1:8000/?lang=en) · [Three.js character adapter](pine-three.mjs)
 
-For Docker, run `docker compose up --build -d` and open [localhost:8080](http://127.0.0.1:8080/). The `PIXEL_BIND` and `PIXEL_PORT` variables select the listener for an existing HTTPS proxy.
+For Docker, run `docker compose up --build -d` from the same directory and open [localhost on port 8080](http://127.0.0.1:8080/).
 
-## Compose and extend
+The command-line tool uses the same presets as the browser. With Node.js 22 or later, these commands export both characters and the book handoff shown above, then check that the cast can play the clip.
+
+```sh
+node skills/pixel-layer-studio/scripts/presets.cjs compose --actor look_silkloom_weft --partner look_artclub_clay --actions lend-book > lend-book.json
+node skills/pixel-layer-studio/scripts/presets.cjs check lend-book.json
+```
+
+A character recipe records parts, colours and shape parameters. Each action declares the roles and props it needs. On a page that loads the studio scripts, you can sample both performers’ poses 1.5 seconds into the handoff.
 
 ```js
-const plan = PinePresets.compose('look_court_club', ['tennis-forehand', 'tennis-volley'])
-const performers = plan.sample(1.2)
-const scenery = plan.scenery(1.2)
+const plan = PinePresets.compose('look_silkloom_weft', ['lend-book'], undefined, 'look_artclub_clay')
+const [adult, child] = plan.sample(1.5)
 ```
 
-```sh
-node skills/pixel-layer-studio/scripts/presets.cjs list actions tennis --lang en
-node skills/pixel-layer-studio/scripts/presets.cjs compose --actor look_workshop_baby --partner look_workshop_mother --actions cradle,peekaboo --scene garden > family-garden.json
-node skills/pixel-layer-studio/scripts/presets.cjs check family-garden.json
-```
+The included Codex skill can find presets, derive a new look or help you add a clip. [Skill guide](skills/pixel-layer-studio/SKILL.md) · [Download the skill](skills/pixel-layer-studio.zip) · [Character JSON schema](character-v1.schema.json) · [Cast JSON schema](cast-v1.schema.json) · [World format (Chinese)](world-standard.md)
 
-Use Node 22+ for the CLI. Register character recipes with `PinePresets.addPerson`, clips with `PineMotion.registerAction`, objects with `PineWorld.register` and scenes with `PinePresets.addScene`. The existing `Pine*` APIs and `pine-character` / `pine-cast` file identifiers support earlier recipes. [Preset examples](preset-collection.js) · [Character schema](character-v1.schema.json) · [Cast schema](cast-v1.schema.json) · [Three.js adapter](pine-three.mjs)
+## License
 
-## Verify and license
-
-```sh
-node tests/check-presets.cjs
-node check-motion.cjs
-node tests/check-world.cjs
-node check-appearance.cjs
-python3 tools/pack-skill.py --check
-```
-
-Set `CHROME_BIN` to choose the browser for the gallery tests. [Development history (Chinese)](DEVELOPMENT-HISTORY.md)
-
-The original code, character and motion assets, world objects, tools and skill are MIT licensed. Include the copyright and permission notice when redistributing them. The bundled Three.js files retain their authors’ MIT notice. [Project license](LICENSE) · [Chinese translation](LICENSE.zh-CN.md) · [Three.js license](vendor/three-r187/LICENSE)
+The original code, characters, actions, world objects and skill are MIT licensed. Keep the copyright and permission notice when using or redistributing them. The bundled Three.js distribution carries its authors’ MIT notice. [MIT license](LICENSE) · [Chinese translation](LICENSE.zh-CN.md) · [Three.js license](vendor/three-r187/LICENSE)

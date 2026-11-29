@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>形象与部件规范 v1 · 松溪像素</title>
+    <title>形象与部件规范 v1 · 像素叠境</title>
     <link rel="stylesheet" href="atelier.css" />
     <style>
       article {
@@ -237,7 +237,7 @@
         <pre><code>const face = PineLooks.withFaceSurface(source, true, 'contour');
 const next = PineLooks.randomCharacter({ source: face, seed: 2602 });
 const regular = PineLooks.withFaceSurface(face, false);</code></pre>
-        <p>Three.js 接入方可调用 <code>cast.setPixelScale(pixelsPerUnit, yaw, elevation)</code> 同步游戏画布的尺寸和视线。角度为弧度，采用松溪的前、左、上轴。输入首项是人物空间每单位在输出画布的像素数。传入 <code>undefined</code> 可恢复常规近景笔触。自带三维预览按镜头目标所在平面计算该比例。</p>
+        <p>Three.js 接入方可调用 <code>cast.setPixelScale(pixelsPerUnit, yaw, elevation)</code> 同步游戏画布的尺寸和视线。角度为弧度，采用本项目的前、左、上轴。输入首项是人物空间每单位在输出画布的像素数。传入 <code>undefined</code> 可恢复常规近景笔触。自带三维预览按镜头目标所在平面计算该比例。</p>
         <h3 id="garment-fit">1.19.9 上衣与裤腿版型</h3>
         <p><code>PineLooks.withGarmentStudy(doc)</code> 返回启用分款剪裁的副本。<code>garmentFit.top</code> 可选 <code>tucked</code>（束腰）、<code>bloused</code>（宽身收口）或 <code>straight</code>（直摆）。<code>garmentFit.legs</code> 可选 <code>tapered</code>（收脚）、<code>straight</code>（直筒）或 <code>wide</code>（阔腿）。每项均可省略，由衣物决定。长外套保留原衣长，裤腿设置在穿长裤时生效。</p>
         <pre><code>const person = PineLooks.withGarmentStudy(draft);

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "松溪像素形象 v1",
+  "title": "像素叠境 · 人物形象 v1",
   "type": "object",
   "additionalProperties": false,
   "required": [

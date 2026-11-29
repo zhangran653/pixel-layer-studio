@@ -1,6 +1,6 @@
 # 早期编辑器与像素造型开发记录
 
-以下是历史版本的操作说明和美术对照。旧编辑器的操作可在[对应源码版本](https://github.com/zhangran653/pine-pixel-world/tree/25d7d74902f62cb56bb9e7ea3ec1e35772c501f0)复现。当前入口和预设接口见[项目说明](README.md)。
+以下是历史版本的操作说明和美术对照。旧编辑器的操作可在[对应源码版本](https://github.com/zhangran653/pixel-layer-studio/tree/25d7d74902f62cb56bb9e7ea3ec1e35772c501f0)复现。当前入口和预设接口见[项目说明](README.md)。
 
 ## 形象、动作与物件
 
