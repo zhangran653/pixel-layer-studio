@@ -108,7 +108,13 @@ async function main() {
   console.log('Preset gallery passed · desktop and mobile, HTTP and file links, age filters, pagination, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
-  socket?.close();
-  if(browser && browser.exitCode===null){const done=new Promise(ok=>browser.once('exit',ok));browser.kill();await done;}
-  server.close();fs.rmSync(temp,{recursive:true,force:true,maxRetries:4,retryDelay:80});
+  if(browser && browser.exitCode===null && !browser.signalCode) {
+    const done=new Promise(ok=>browser.once('exit',ok));
+    if(socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({id:++serial,method:'Browser.close'}));
+    else browser.kill();
+    const fallback=setTimeout(()=>browser.kill(),5000);
+    await done; clearTimeout(fallback);
+  }
+  socket?.close(); server.close();
+  await fs.promises.rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:180});
 });
