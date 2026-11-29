@@ -1,12 +1,7 @@
----
-name: pine-pixel-world
-description: 在松溪像素世界项目中查找和组合已有像素人物、动作、道具与场景，修改造型或表演，并按项目接口制作可复用的新预设。适用于 Pine Pixel World 的二维切片、动作谱和分龄选角。
-license: MIT
----
 
-# 松溪像素世界
+# 像素叠境
 
-在包含 `preset-collection.js` 的源码目录工作。若用户在另一个项目中使用，使用其已有松溪检出目录，或从[项目源码](https://github.com/zhangran653/pine-pixel-world)取得运行库。用 Node 22 或以上运行本 Skill 目录内的 `scripts/presets.cjs`。可以通过 `--root` 指向源码目录。命令输出普通 JSON，按用户的目标放进工作文件。
+在包含 `preset-collection.js` 的源码目录工作。若用户在另一个项目中使用，使用其已有的项目检出目录，或从[项目源码](https://github.com/zhangran653/pixel-layer-studio)取得运行库。用 Node 22 或以上运行本 Skill 目录内的 `scripts/presets.cjs`。可以通过 `--root` 指向源码目录。命令输出普通 JSON，按用户的目标放进工作文件。
 
 ## 选角和编排
 
@@ -15,8 +10,8 @@ license: MIT
 从仓库根目录组合一个亲子场景并验证。若 Skill 安装在其他位置，把脚本路径换成所安装的路径。
 
 ```sh
-node skills/pine-pixel-world/scripts/presets.cjs compose --actor look_workshop_baby --partner look_workshop_mother --actions cradle,peekaboo --scene garden > family-garden.json
-node skills/pine-pixel-world/scripts/presets.cjs check family-garden.json
+node skills/pixel-layer-studio/scripts/presets.cjs compose --actor look_workshop_baby --partner look_workshop_mother --actions cradle,peekaboo --scene garden > family-garden.json
+node skills/pixel-layer-studio/scripts/presets.cjs check family-garden.json
 ```
 
 输出是带演员配方的 `pine-cast`。在 JS 中用 `PinePresets.compose(actorId, actionIds, sceneId, partnerId)` 直接得到播放计划。`plan.sample(t)` 返回各演员的姿势，`plan.scenery(t)` 返回该时刻的场景。沿用片段的角色、道具数量、穿戴和接触点。动作需要的搭档可以在符合条件的预设中自动补齐。
@@ -28,4 +23,4 @@ node skills/pine-pixel-world/scripts/presets.cjs check family-garden.json
 - **物件和世界。** 用 `PineWorld.register(def, paint)` 定义独立可浏览的物件。手持物提供握点，沿用同一切片画笔绘制持握和摆放状态。用 `PineWorld.place` 布置，再用 `PinePresets.addScene(id, label, realm, score)` 发布预设。房间内部沿用父物件编号与局部坐标，楼梯沿用 `target`。完整例子在 `preset-collection.js`。独立扩展脚本可在页面中紧接这个文件加载。
 - **核对成品。** 人物从正面、侧面检查全身和头像，动作试看准备、接触和回收，双人动作交换选择入口再看一次。运行 `node check-motion.cjs` 检查 SDK，`node tests/check-presets.cjs` 检查公开筛选与选角流程。首页链接形如 `index.html#view=actions&actor=look_court_club&action=tennis-forehand`。
 
-预设入口仅读取随项目发布的内容。用户要求把新创作加入图鉴时，修改项目的预设源文件。源码中的 `character-v1.schema.json`、`score-v1.schema.json` 和 `cast-v1.schema.json` 描述可交换格式。分发时随作品保留 MIT 声明。
+人物页可随机生成、修改、导出和导入人物 JSON。用户要求把新创作加入图鉴时，修改项目的预设源文件。源码中的 `character-v1.schema.json`、`score-v1.schema.json` 和 `cast-v1.schema.json` 描述可交换格式。分发时随作品保留 MIT 声明。

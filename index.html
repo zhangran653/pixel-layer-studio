@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ee">
-  <meta name="description" content="松溪开放像素预设库。浏览人物、试演动作、环视世界，用 Skill 组合和扩展像素作品。">
-  <title>人物图鉴 · 松溪像素世界</title>
+  <meta name="description" data-en-content="Create and rotate pixel characters, customize their looks, try animations and explore scenes." content="创作可旋转的像素人物，搭配服饰、试演动作，探索像素场景。">
+  <title>人物图鉴 · 像素叠境</title>
   <link rel="stylesheet" href="preset-browser.css">
   <script defer src="motion.js"></script>
   <script defer src="character-slices.js"></script>
@@ -63,59 +63,84 @@
   <script defer src="character-gallery.js"></script>
   <script defer src="preset-library.js"></script>
   <script defer src="preset-collection.js"></script>
+  <script defer src="preset-locale.js"></script>
+  <script defer src="preset-drafts.js"></script>
   <script defer src="preset-world.js"></script>
+  <script defer src="creator-options.js"></script>
+  <script defer src="person-creator.js"></script>
   <script defer src="preset-browser.js"></script>
 </head>
 <body>
-  <a class="skip" href="#main">跳到内容</a>
+  <a class="skip" href="#main" data-en="Skip to content">跳到内容</a>
   <header class="mast"><div class="mast-inner">
-    <a class="brand" href="#view=people"><span class="pine" aria-hidden="true"></span>松溪像素世界</a>
-    <nav id="main-nav" aria-label="主导航">
-      <a href="#view=people" data-view="people">人物</a><a href="#view=actions" data-view="actions">动作</a><a href="#view=world" data-view="world">世界</a><a href="#view=skills" data-view="skills" lang="en">Skills</a>
+    <a class="brand" href="#view=people"><span class="pine" aria-hidden="true"></span><span data-en="Pixel Layer Studio">像素叠境</span></a>
+    <nav id="main-nav" aria-label="主导航" data-en-aria="Main navigation">
+      <a href="#view=people" data-view="people" data-en="People">人物</a><a href="#view=actions" data-view="actions" data-en="Actions">动作</a><a href="#view=world" data-view="world" data-en="World">世界</a><a href="#view=skills" data-view="skills" lang="en">Skills</a>
     </nav>
-    <a class="source" href="https://github.com/zhangran653/pine-pixel-world">GitHub ↗</a>
+    <select id="language" aria-label="界面语言 / Interface language"><option value="en" lang="en">English</option><option value="zh" lang="zh-CN">中文</option></select>
+    <a class="source" href="https://github.com/zhangran653/pixel-layer-studio">GitHub ↗</a>
   </div></header>
   <main id="main" tabindex="-1">
     <header class="heading"><div><a id="return-person" hidden></a><h1 id="title">人物图鉴</h1><p id="subtitle"></p></div><span id="total"></span></header>
+    <div id="create-tools" class="create-tools" aria-label="人物创作" data-en-aria="Character tools">
+      <button id="random-person" class="primary" data-en="Random character">随机人物</button>
+      <button id="edit-person" data-en="Customize character">自定义人物</button>
+      <button id="import-person" data-en="Import JSON">导入 JSON</button>
+      <button id="export-person" data-en="Download JSON">下载 JSON</button>
+      <input id="person-file" type="file" accept=".json,application/json" hidden>
+      <span id="file-status" role="status"></span>
+    </div>
     <div class="work-area" id="work-area">
       <section class="inspect" aria-labelledby="preview-title">
-        <div class="pane-bar"><h2 id="preview-title">人物预览</h2><button id="jump-catalog">浏览列表 ↓</button><div class="segments" id="frame-modes"></div></div>
-        <div class="picture" id="picture"><canvas id="preview" width="400" height="330" role="img" aria-label="当前预设预览"></canvas>
-          <div id="incompatible" class="unavailable" hidden><strong>这个动作需要更换演员</strong><p id="requirement"></p><button id="resolve-cast" class="primary">选择适合的人物</button></div>
+        <div class="pane-bar"><h2 id="preview-title">人物预览</h2><button id="jump-catalog" data-en="Browse ↓">浏览列表 ↓</button><div class="segments" id="frame-modes"></div></div>
+        <div class="picture" id="picture"><canvas id="preview" width="400" height="330" role="img" aria-label="当前预设预览" data-en-aria="Selected preset preview"></canvas>
+          <div id="incompatible" class="unavailable" hidden><strong data-en="This action needs a different cast">这个动作需要更换演员</strong><p id="requirement"></p><button id="resolve-cast" class="primary" data-en="Choose a compatible actor">选择适合的人物</button></div>
         </div>
-        <div class="angle-bar"><button id="turn-left" aria-label="向左旋转">↶</button><span id="angle"></span><button id="turn-right" aria-label="向右旋转">↷</button></div>
+        <div class="angle-bar"><button id="turn-left" aria-label="向左旋转" data-en-aria="Rotate left">↶</button><span id="angle"></span><button id="turn-right" aria-label="向右旋转" data-en-aria="Rotate right">↷</button></div>
         <div class="caption"><h2 id="selection"></h2><p id="description"></p><div id="details"></div><div id="controls"></div></div>
       </section>
       <section class="browse" aria-labelledby="browse-title">
         <div class="browse-heading"><h2 id="browse-title" tabindex="-1">浏览人物</h2><span id="matches" role="status" aria-live="polite"></span></div>
         <form id="filters" onsubmit="return false" role="search">
-          <label class="searchbox"><span class="search-icon" aria-hidden="true"></span><input id="query" type="search" autocomplete="off" aria-label="搜索预设"></label>
+          <label class="searchbox"><span class="search-icon" aria-hidden="true"></span><input id="query" type="search" autocomplete="off" aria-label="搜索预设" data-en-aria="Search presets"></label>
           <div id="quick" class="chips"></div><div id="facets"></div>
         </form>
-        <div id="grid" class="grid" aria-label="预设列表"></div>
-        <nav class="pager" id="pager" aria-label="预设分页"></nav>
+        <div id="grid" class="grid" aria-label="预设列表" data-en-aria="Preset list"></div>
+        <nav class="pager" id="pager" aria-label="预设分页" data-en-aria="Preset pages"></nav>
       </section>
     </div>
-    <section id="skills" class="skills" aria-label="Skill 使用说明" hidden>
+    <section id="skills" class="skills" aria-label="Skill 使用说明" data-en-aria="Skill guide" hidden>
       <article class="skill-main"><div class="skill-art" aria-hidden="true"><span class="pine"></span><span class="skill-braces">{ }</span></div>
-        <h2>松溪像素世界 Skill</h2><code>$pine-pixel-world</code>
-        <p>在 Codex 中检索项目的真实预设，组合人物、道具和场景，也可以为自己的项目制作新预设。</p>
-        <a class="primary" href="skills/pine-pixel-world.zip" download>下载 Skill ↓</a>
-        <a class="secondary-link" href="skills/pine-pixel-world/SKILL.md">阅读 SKILL.md ↗</a>
+        <h2 data-en="Pixel Layer Studio Skill">像素叠境 Skill</h2><code>$pixel-layer-studio</code>
+        <p data-en="Find presets in Codex, combine characters with props and scenery, or make new assets for your project.">在 Codex 中检索项目的真实预设，组合人物、道具和场景，也可以为自己的项目制作新预设。</p>
+        <a class="primary" href="skills/pixel-layer-studio.zip" download data-en="Download Skill ↓">下载 Skill ↓</a>
+        <a id="skill-guide" class="secondary-link" href="skills/pixel-layer-studio/SKILL.md" data-en="Read the Skill guide ↗">阅读 SKILL.md ↗</a>
       </article>
-      <div class="skill-use"><article><h2>安装与使用</h2><p>解压下载包，把 <code>pine-pixel-world</code> 文件夹放进项目的 <code>.agents/skills/</code>。在松溪源码目录开启 Codex，输入下面的请求即可试用。</p>
-        <blockquote id="prompt">用 $pine-pixel-world 为同一位儿童组合网球正手回击和网前截击，输出可播放的动作谱。</blockquote><button id="copy-prompt">复制请求</button><span id="copy-status" role="status"></span>
-      </article><article><h2>从预设开始</h2><ul class="examples">
-        <li><strong>组合</strong><span>选定演员与搭档，自动补齐器材或设施。</span><a href="#view=actions&action=tennis-forehand&actor=look_court_club">看网球试演 ↗</a></li>
-        <li><strong>修改</strong><span>复制人物配方，调整发型、衣装或配色，再检查动作兼容性。</span></li>
-        <li><strong>新增</strong><span>注册独立短动作、可复用道具或完整场景，通过同一套预设接口发布。</span></li>
+      <div class="skill-use"><article><h2 data-en="Install and use">安装与使用</h2><p><span data-en="Unzip the download and place the ">解压下载包，把 </span><code>pixel-layer-studio</code><span data-en=" folder in your project’s "> 文件夹放进项目的 </span><code>.agents/skills/</code><span data-en=". Open Codex in the source checkout and try the prompt below.">。在项目源码目录开启 Codex，试试下面的请求。</span></p>
+        <blockquote id="prompt" data-en="Use $pixel-layer-studio to cast the same child in a tennis forehand and a net volley. Export the playable sequence.">用 $pixel-layer-studio 为同一位儿童组合网球正手回击和网前截击，输出可播放的动作谱。</blockquote><button id="copy-prompt" data-en="Copy prompt">复制请求</button><span id="copy-status" role="status"></span>
+      </article><article><h2 data-en="Work with presets">从预设开始</h2><ul class="examples">
+        <li><strong data-en="Compose">组合</strong><span data-en="Choose an actor and a partner. Each action supplies its equipment.">选定演员与搭档，自动补齐器材或设施。</span><a href="#view=actions&action=tennis-forehand&actor=look_court_club" data-en="Preview the tennis action ↗">看网球试演 ↗</a></li>
+        <li><strong data-en="Customize">修改</strong><span data-en="Copy a character recipe, change the hair, clothing or palette, then try compatible actions.">复制人物配方，调整发型、衣装或配色，再检查动作兼容性。</span></li>
+        <li><strong data-en="Extend">新增</strong><span data-en="Register a short action, a reusable prop or an entire scene with the preset API.">注册独立短动作、可复用道具或完整场景，通过同一套预设接口发布。</span></li>
       </ul></article></div>
     </section>
-    <noscript>请启用 JavaScript 以浏览实时像素预设。</noscript>
+    <noscript>Please enable JavaScript. 请启用 JavaScript 以浏览实时像素预设。</noscript>
   </main>
+  <dialog id="creator" aria-labelledby="creator-title">
+    <div class="dialog-head"><h2 id="creator-title" data-en="Character studio">人物创作室</h2><button id="close-creator" aria-label="取消编辑" data-en-aria="Cancel editing">×</button></div>
+    <div class="creator-body"><div class="creator-mirror"><canvas id="creator-canvas" width="300" height="300" aria-label="人物实时预览" data-en-aria="Live character preview"></canvas>
+      <div class="creator-camera"><button id="creator-left" aria-label="向左旋转" data-en-aria="Rotate left">↶</button><button id="creator-frame"></button><button id="creator-side" data-en="Profile">正侧面</button><button id="creator-right" aria-label="向右旋转" data-en-aria="Rotate right">↷</button></div>
+    </div><div class="creator-settings">
+      <label class="name-label"><span data-en="Character name">人物名称</span><input id="creator-name" type="text" maxlength="48" required></label>
+      <div class="chips" id="creator-tabs" aria-label="编辑分类" data-en-aria="Customization categories"></div>
+      <div id="creator-fields"></div>
+    </div></div>
+    <div id="creator-status" role="status"></div>
+    <div class="creator-footer"><button id="creator-roll" data-en="Roll again">再随机一次</button><button id="creator-download" data-en="Download JSON">下载 JSON</button><button class="primary" id="creator-use" data-en="Use this character">使用此人物</button></div>
+  </dialog>
   <dialog id="picker" aria-labelledby="picker-title">
-    <div class="dialog-head"><h2 id="picker-title">选择出演人物</h2><button id="dismiss" aria-label="关闭人物选择">×</button></div>
-    <label class="searchbox"><span class="search-icon" aria-hidden="true"></span><input id="pick-query" type="search" placeholder="搜索姓名、服装或系列" aria-label="搜索可选人物"></label>
-    <div id="pick-ages" class="chips"></div><p id="pick-count" role="status"></p><div id="pick-list"></div><nav id="pick-pager" class="pager" aria-label="可选人物分页"></nav>
+    <div class="dialog-head"><h2 id="picker-title" data-en="Choose a performer">选择出演人物</h2><button id="dismiss" aria-label="关闭人物选择" data-en-aria="Close casting dialog">×</button></div>
+    <label class="searchbox"><span class="search-icon" aria-hidden="true"></span><input id="pick-query" type="search" placeholder="搜索姓名、服装或系列" data-en-placeholder="Search by name, clothing or collection" aria-label="搜索可选人物" data-en-aria="Search available performers"></label>
+    <div id="pick-ages" class="chips"></div><p id="pick-count" role="status"></p><div id="pick-list"></div><nav id="pick-pager" class="pager" aria-label="可选人物分页" data-en-aria="Performer pages"></nav>
   </dialog>
 </body></html>

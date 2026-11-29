@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
 skills = Path(__file__).resolve().parents[1] / "skills"
-source = skills / "pine-pixel-world"
+source = skills / "pixel-layer-studio"
 archive = source.with_suffix(".zip")
 files = {p.relative_to(skills).as_posix(): p for p in source.rglob("*") if p.is_file()}
 if args.check:

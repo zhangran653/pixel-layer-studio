@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#14231f">
-  <title>三维预览 · 松溪像素世界</title>
+  <title data-en="3D preview · Pixel Layer Studio">三维预览 · 像素叠境</title>
   <link rel="stylesheet" href="trail.css">
   <link rel="stylesheet" href="three.css">
   <script type="importmap">{"imports":{"three":"./vendor/three-r187/three.module.js"}}</script>
     <link rel="stylesheet" href="workspace.css">
+    <script defer src="preset-locale.js"></script>
     <script defer src="workspace.js"></script>
     <script defer src="motion.js"></script>
   <script defer src="character-slices.js"></script>
@@ -62,41 +63,42 @@
   <script defer src="appearance.js"></script>
   <script defer src="preset-library.js"></script>
   <script defer src="preset-collection.js"></script>
+  <script defer src="preset-drafts.js"></script>
 </head>
 <body data-workspace="three">
     <header data-app-nav="three"></header>
   <main class="workspace-main three-shell">
     <header class="page-heading">
       <div class="page-name">
-        <h1>三维预览</h1>
+        <h1 data-en="3D preview">三维预览</h1>
       </div>
       <div class="page-actions">
-          <a id="preview-back" class="work-button" href="studio.html">打开动作图鉴</a>
+          <a id="preview-back" class="work-button" href="studio.html" data-en="Open actions">打开动作图鉴</a>
       </div>
     </header>
-    <section class="three-panel" aria-label="可环视的 Three.js 人物场景">
+    <section class="three-panel" data-en-aria="Interactive 3D character scene" aria-label="可环视的 Three.js 人物场景">
       <div class="three-set">
-        <canvas id="clearing" tabindex="0" aria-label="像素人物与三维木平台。拖动环视，滚轮或双指缩放" aria-describedby="view-help"></canvas>
-        <p id="gl-status" role="status">正在加载观景台…</p>
+        <canvas id="clearing" tabindex="0" data-en-aria="Pixel characters on a wooden platform. Drag to orbit and scroll or pinch to zoom." aria-label="像素人物与三维木平台。拖动环视，滚轮或双指缩放" aria-describedby="view-help"></canvas>
+        <p id="gl-status" role="status" data-en="Loading the scene…">正在加载观景台…</p>
       </div>
       <div class="three-console">
-        <div class="now"><h2 id="clip-label">抱起轻摇</h2><span id="cast-label">妈妈与小宝宝</span></div>
+        <div class="now"><h2 id="clip-label" data-en="Cradle and rock">抱起轻摇</h2><span id="cast-label" data-en="Parent and baby">妈妈与小宝宝</span></div>
         <fieldset id="three-controls" disabled>
           <div class="three-row">
-            <label for="showcase">编排 <select id="showcase"></select></label>
-            <button id="play-3d" class="primary" type="button">播放</button>
+            <label for="showcase"><span data-en="Sequence">编排</span> <select id="showcase"></select></label>
+            <button id="play-3d" class="primary" type="button" data-en="Play">播放</button>
             <div class="camera-tools">
-              <button id="rail-view" type="button">从栏杆侧看</button>
-              <button id="home-view" type="button">复位镜头</button>
-              <label><input type="checkbox" id="show-rail" checked>显示栏杆</label>
+              <button id="rail-view" type="button" data-en="View from railing">从栏杆侧看</button>
+              <button id="home-view" type="button" data-en="Reset camera">复位镜头</button>
+              <label><input type="checkbox" id="show-rail" checked><span data-en="Show railing">显示栏杆</span></label>
             </div>
           </div>
-          <div class="range-heading"><label for="time-3d">播放进度</label><output id="clock-3d" for="time-3d">0.0 秒</output></div>
+          <div class="range-heading"><label for="time-3d" data-en="Playback position">播放进度</label><output id="clock-3d" for="time-3d" data-en="0.0 s">0.0 秒</output></div>
           <input type="range" id="time-3d" min="0" max="1" value="0" step="any">
         </fieldset>
       </div>
     </section>
-    <p id="view-help">拖动环视，滚轮或双指缩放。<span class="key-help">聚焦场景后可用方向键转动镜头、空格键播放或暂停。</span></p>
+    <p id="view-help"><span data-en="Drag to orbit. Scroll or pinch to zoom. ">拖动环视，滚轮或双指缩放。</span><span class="key-help" data-en="Focus the scene to orbit with the arrow keys. Press Space to play or pause.">聚焦场景后可用方向键转动镜头、空格键播放或暂停。</span></p>
     <noscript>请启用 JavaScript 以观看三维场景。</noscript>
   </main>
   <script type="module">
@@ -109,8 +111,8 @@
         const status = document.getElementById('gl-status');
         status.hidden = false;
         status.textContent = location.protocol === 'file:'
-          ? '请通过本地 HTTP 服务打开此页，以加载 Three.js 模块。'
-          : '三维场景未能启动。请使用支持 WebGL 2 的浏览器，或返回动作图鉴观看。';
+          ? LayerLocale.text('请通过本地 HTTP 服务打开此页，以加载 Three.js 模块。','Open this page through a local HTTP server to load Three.js.')
+          : LayerLocale.text('三维场景未能启动。请使用支持 WebGL 2 的浏览器，或返回动作图鉴观看。','The scene could not start. Open it in a browser with WebGL 2 or return to the action gallery.');
       }
     }, { once: true });
   </script>

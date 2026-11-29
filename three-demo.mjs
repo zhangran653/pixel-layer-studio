@@ -30,24 +30,26 @@ function lightClearing(scene) {
 }
 
 function showcases(motion) {
+  LayerDrafts.restore(new URLSearchParams(location.hash.slice(1)));
+  const collections={family:'Family time',play:'After school',work:'Office at camp',morning:'Morning routine',study:'Study time',house:'Afternoon chores',training:'Warm-up',neighbors:'Meeting neighbours',nursery:'Play with baby',music:'Weekend rehearsal',outdoors:'Going out',office:'Developer’s workday',shop:'Market opening',trip:'Guided outing',manuscript:'Writing in the old town',moon:'Moonlit star chart',orbit:'Spaceport inspection',airstrip:'Airfield duty'};
   const choices = new Map();
   const register = (key, label, score) =>
     choices.set(key, { label, plan: motion.compile(score) });
-  register('greet', '相互击掌', {
+  register('greet', LayerLocale.name('actions',motion.actions.get('highfive')), {
     version: 1,
     loop: true,
     steps: [{ action: 'highfive', actors: ['child', 'mother'] }]
   });
-  for (const [key, label] of Object.entries(motion.presetLabels)) register(key, label, motion.presets[key]);
+  for (const [key, label] of Object.entries(motion.presetLabels)) register(key, LayerLocale.text(label,collections[key] || label), motion.presets[key]);
   const params=new URLSearchParams(location.search);
   const scene=PinePresets.scenes.get(params.get('scene'));
-  if(scene) register('studio',scene.label,scene.score);
+  if(scene) register('studio',LayerLocale.name('scenes',scene),scene.score);
   else {
     const clip=motion.actions.get(params.get('action')), actor=PinePresets.person(params.get('actor'));
     if(clip && PinePresets.compatible(clip,actor)) {
       const partner=PinePresets.partners(clip,actor).find(p=>p.id===params.get('partner'));
       const {step}=PinePresets.cast(clip,actor,partner);
-      register('studio',clip.label,{version:1,loop:true,steps:[step]});
+      register('studio',LayerLocale.name('actions',clip),{version:1,loop:true,steps:[step]});
     }
   }
   return choices;
@@ -146,17 +148,17 @@ export function startClearing(motion) {
       render();
     }
     const cue = plan.locate(time);
-    id('clip-label').textContent = cue?.clip.label || '空编排';
+    id('clip-label').textContent = cue ? LayerLocale.name('actions',cue.clip) : LayerLocale.text('空编排','Empty sequence');
     id('cast-label').textContent = cue
-      ? cue.step.actors.map((key) => motion.characters.get(key).label).join('与')
-      : '可以在动作工坊添加第一段';
+      ? cue.step.actors.map((key) => LayerLocale.name('people',PinePresets.person(key)?.recipe || motion.characters.get(key))).join(LayerLocale.text('与',' & '))
+      : LayerLocale.text('可以在动作工坊添加第一段','Add a first action to this sequence.');
     slider.max = plan.duration || 1;
     slider.value = time;
     slider.disabled = !plan.duration;
-    const progress = time.toFixed(1) + ' / ' + plan.duration.toFixed(1) + ' 秒';
+    const progress = time.toFixed(1) + ' / ' + plan.duration.toFixed(1) + LayerLocale.text(' 秒',' s');
     id('clock-3d').textContent = progress;
     slider.setAttribute('aria-valuetext', progress);
-    play.textContent = playing ? '暂停' : '播放';
+    play.textContent = playing ? LayerLocale.text('暂停','Pause') : LayerLocale.text('播放','Play');
     play.disabled = !plan.duration;
     play.setAttribute('aria-pressed', String(playing));
   }

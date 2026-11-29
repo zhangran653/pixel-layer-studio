@@ -1,0 +1,9 @@
+.git
+.agents
+.github
+tests
+tools
+.ruff_cache
+**/__pycache__
+**/.DS_Store
+study.html

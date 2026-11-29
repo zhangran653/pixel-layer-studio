@@ -1,6 +1,11 @@
 // Project navigation and the editor controls shared by the three workspaces.
 (() => {
   if (typeof document === 'undefined') return;
+  const locale=globalThis.LayerLocale;
+  if(locale) {locale.set(locale.detect(new URL(location.href),navigator.languages || [navigator.language]));locale.applyStatic();}
+  const words={'人物':'People','动作':'Actions','世界':'World','三维预览':'3D preview','像素叠境':'Pixel Layer Studio','跳到工作区':'Skip to workspace','资源':'Resources',
+    '松溪步道':'Valley trail','人物切片':'Character slices','人体建模台':'Anatomy study','原画转切片实验':'Turnaround lab','形象规范':'Appearance standard','动作规范':'Motion standard','场景规范':'World standard','动作研究':'Motion notes'};
+  const tr=value=>locale?.lang==='en' ? words[value] || value : value;
   const pages = {
     atelier: ['人物', 'atelier.html'], studio: ['动作', 'studio.html'],
     world: ['世界', 'index.html#view=world'], skills: ['Skills','skills.html'],
@@ -9,7 +14,7 @@
   const resources = [
     ['松溪步道', 'trail.html'], ['人物切片', 'slice-study.html'], ['人体建模台', 'anatomy-study.html'], ['原画转切片实验', 'turnaround-lab.html'], ['形象规范', 'appearance-standard.html'],
     ['动作规范', 'motion-standard.html'], ['场景规范', 'world-standard.md'], ['动作研究', 'motion-notes.html'],
-    ['GitHub', 'https://github.com/zhangran653/pine-pixel-world']
+    ['GitHub', 'https://github.com/zhangran653/pixel-layer-studio']
   ];
   const bar = document.querySelector('[data-app-nav]');
   if (!bar) return;
@@ -17,8 +22,11 @@
   const previewIds = { atelier: 'three-link', studio: 'preview-three', world: 'world-three' };
   const link = (text, href) => {
     const a = document.createElement('a');
-    a.textContent = text;
+    a.textContent = tr(text);
     a.href = href;
+    if(locale && !href.startsWith('#') && a.origin===location.origin) {
+      const u=new URL(a.href);u.searchParams.set('lang',locale.lang);a.href=u.href;
+    }
     return a;
   };
   const main = document.querySelector('main');
@@ -26,13 +34,13 @@
   main.tabIndex = -1;
   const skip = link('跳到工作区', '#workspace-main');
   skip.className = 'skip-workspace';
-  const home = link('松溪像素世界', 'index.html');
+  const home = link('像素叠境', 'index.html');
   home.className = 'workspace-brand';
   const logo = document.createElement('i');
   logo.setAttribute('aria-hidden', 'true');
   home.prepend(logo);
   const nav = document.createElement('nav');
-  nav.setAttribute('aria-label', '工作区');
+  nav.setAttribute('aria-label',locale?.text('工作区','Workspace') || '工作区');
   nav.className = 'workspace-nav';
   for (const [key, [name, href]] of Object.entries(pages)) {
     const a = link(name, href);
@@ -47,7 +55,7 @@
   const more = document.createElement('details');
   more.className = 'workspace-resources';
   const summary = document.createElement('summary');
-  summary.textContent = '资源';
+  summary.textContent = tr('资源');
   const list = document.createElement('div');
   for (const [name, href] of resources) {
     const a = link(name, href);
@@ -192,9 +200,11 @@
   if (backLink && previewIds[from]) {
     const params=new URLSearchParams(location.search);
     const selection=new URLSearchParams({view:{atelier:'people',studio:'actions',world:'world'}[from]});
+    if(locale) selection.set('lang',locale.lang);
+    const looks=new URLSearchParams(location.hash.slice(1)).get('looks');if(looks)selection.set('looks',looks);
     for(const key of ['actor','action','partner','scene']) if(params.has(key)) selection.set(key,params.get(key));
     backLink.href='index.html#'+selection;
-    backLink.textContent='返回'+{atelier:'人物图鉴',studio:'动作图鉴',world:'世界图鉴'}[from];
+    backLink.textContent=locale?.lang==='en' ? 'Back to '+{atelier:'characters',studio:'actions',world:'world'}[from] : '返回'+{atelier:'人物图鉴',studio:'动作图鉴',world:'世界图鉴'}[from];
     backLink.addEventListener('click', e => {
       if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !document.referrer) return;
       const ref = new URL(document.referrer), dest = new URL(backLink.href);

@@ -1,4 +1,4 @@
-# 松溪像素世界 · 物件与场景规范 v1
+# 像素叠境 · 物件与场景规范 v1
 
 世界图鉴、动作工坊和 Three.js 读取同一组物件。人物配方使用 `pine-character`，带演员的编排包使用 `pine-cast`。场景保存在编排的可选 `scene` 数组中，依照 [编排 Schema](score-v1.schema.json) 验证。
 

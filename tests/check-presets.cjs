@@ -47,6 +47,7 @@ async function main() {
   };
   await send('Page.enable');await send('Runtime.enable');
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    Object.defineProperty(navigator,'languages',{value:['zh-CN']});
     window.storageTouches=[];
     for(const key of ['localStorage','sessionStorage']) Object.defineProperty(window,key,{get(){storageTouches.push(key);throw Error(key)}});
     window.el=id=>document.getElementById(id);
@@ -131,6 +132,69 @@ async function main() {
   await navigate(pathToFileURL(path.join(root,'atelier.html')).href+'?preset=look_body_female','cards().length===9');
   assert.ok(await ev('!document.body.innerText.includes("女性体型样本") && !location.hash.includes("view=actions")'));
   assert.deepEqual(await ev('storageTouches'),[]);assert.deepEqual(errors,[]);
+  // Both locales use the same actors, filters, resources and return address.
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate(base+'index.html?lang=en#view=world&shelf=items&item=rover','el("selection").textContent==="Mountain rover"');
+  assert.equal(await ev('document.documentElement.lang'),'en');
+  await ev('fire("language","zh","change")');await until('el("selection").textContent==="山地勘探车"');
+  await ev('fire("language","en","change")');await until('el("selection").textContent==="Mountain rover"');
+  assert.ok(await ev('!/[\\u3400-\\u9fff]/u.test(el("main").innerText)'));
+  await navigate(base+'index.html?lang=en#view=actions&action=tennis-forehand&actor=look_court_club','el("selection").textContent==="Tennis forehand"');
+  assert.ok(await ev('el("details").innerText.includes("Strung tennis racket") && el("details").innerText.includes("Green tennis ball")'));
+  await ev('fire("query","racket");el("main-nav").querySelector("[data-view=people]").click()');
+  await until('!el("create-tools").hidden');
+  assert.ok(await ev('Array.from(PinePresets.people.values()).every(d=>!/[\\u3400-\\u9fff]/u.test(LayerLocale.name("people",d)))'));
+  await ev('fire("query","hoodie")');assert.ok((await ev('cards()')).length);
+  await ev('fire("query","");el("pager").lastChild.click();el("grid").firstChild.click()');
+  await until('el("grid").querySelector("[aria-pressed=true]")?.dataset.id===cards()[0]');
+  const enActor=await ev('cards()[0]');
+  await ev('el("person-actions").click()');await until('!el("return-person").hidden');
+  await ev('fire("language","zh","change");el("return-person").click()');
+  await until('el("grid").querySelector("[aria-pressed=true]")?.dataset.id==='+JSON.stringify(enActor)+' && el("pager").querySelector("select").value==="2" && el("language").value==="zh"');
+  await ev('fire("language","en","change");el("random-person").click()');
+  await until('el("creator").open && !!el("edit-random-age")');
+  await ev('fire("edit-random-age","baby","change");fire("edit-random-seed",301);el("creator-roll").click()');
+  await ev('window.tab=k=>document.querySelector("#creator-tabs [data-key="+k+"]").click();tab("form")');
+  assert.equal(await ev('el("edit-profile").value'),'baby');
+  await ev('tab("face")');assert.ok(await ev('!!el("edit-infant-chin") && !!el("edit-infant-nose")'));
+  await ev('tab("profile");fire("edit-chinProjection",0.25);fire("edit-jawNeck",-0.31);tab("colour");fire("edit-hair","#924a34");fire("edit-lip","#b34552");tab("gear");fire("edit-bag","school-pack","change");tab("identity");fire("edit-role","Cloud reader","change");tab("random");el("lock-body").click();el("lock-hair").click();el("lock-skin").click();el("lock-wear").click();el("roll-variants").click()');
+  assert.equal(await ev('document.querySelectorAll(".face-choices button").length'),4);
+  await ev('document.querySelector(".face-choices button").click();el("roll-undo").click();el("creator-roll").click();tab("colour")');
+  assert.equal(await ev('el("edit-hair").value'),'#924a34');
+  await ev('tab("random");el("roll-undo").click();fire("creator-name","Aster");el("creator-use").click()');await until('el("selection").textContent==="Aster"');
+  const custom=await ev('new URLSearchParams(location.hash.slice(1)).get("actor")');
+  const fileDir=path.join(temp,'downloads');fs.mkdirSync(fileDir);
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:fileDir});
+  await ev('el("export-person").click()');
+  const jsonFile=path.join(fileDir,custom+'.json');
+  for(let i=0;i<100 && !fs.existsSync(jsonFile);i++)await pause(50);
+  const recipe=JSON.parse(fs.readFileSync(jsonFile,'utf8'));
+  assert.equal(recipe.label,'Aster');assert.equal(recipe.base,'baby');assert.equal(recipe.colors.hair,'#924a34');assert.equal(recipe.colors.lip,'#b34552');
+  assert.equal(recipe.shape.chinProjection,.25);assert.equal(recipe.shape.jawNeck,-.31);assert.equal(recipe.parts.bag,'school-pack');
+  assert.equal(recipe.identity.role,'Cloud reader');assert.match(recipe.baseNotice,/MIT License/);
+  const customPage=await ev('location.href');
+  await ev('el("person-actions").click()');await until('el("details").innerText.includes("Aster") && !!el("play")');
+  await send('Page.reload',{ignoreCache:true});await until('el("details")?.innerText.includes("Aster") && !el("return-person").hidden');
+  await ev('el("return-person").click()');await until('el("selection").textContent==="Aster"');
+  assert.equal(await ev('location.href'),customPage);
+  // Import on a fresh file page, reusing a built-in ID without replacing that preset.
+  await navigate(file+'?lang=en#view=people','el("title").textContent==="Characters" && cards().length===9');
+  const importData={...recipe,id:'look_court_club',label:'Imported Aster'};
+  await ev(`window.upload=text=>{const dt=new DataTransfer();dt.items.add(new File([text],"actor.json",{type:"application/json"}));el("person-file").files=dt.files;el("person-file").dispatchEvent(new Event("change"));};upload("bad json")`);
+  await until('el("file-status").textContent.includes("Import failed")');
+  await ev('upload('+JSON.stringify(JSON.stringify(importData))+')');await until('el("creator").open');
+  await ev('el("creator-use").click()');await until('el("selection")?.textContent==="Imported Aster"');
+  assert.ok(await ev('PinePresets.people.get("look_court_club").base!=="baby" && new URLSearchParams(location.hash.slice(1)).get("actor")!=="look_court_club"'));
+  await send('Page.reload',{ignoreCache:true});await until('el("selection")?.textContent==="Imported Aster"');
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await ev('el("edit-person").click();document.querySelector("#creator-tabs [data-key=clothes]").click()');
+  assert.ok(await ev('el("edit-outfit").options.length>=60 && el("edit-borrow").options.length>=500 && document.documentElement.scrollWidth<=innerWidth && el("creator").scrollWidth<=el("creator").clientWidth'));
+  await ev('fire("edit-outfit","cn-qipao","change")');
+  assert.ok(await ev('!!el("edit-skirt-ease") && !el("creator-status").textContent'));
+  assert.deepEqual(await ev('storageTouches'),[]);assert.deepEqual(errors,[]);
+  await navigate(base+'index.html?lang=zh#view=people&edit=random','el("creator").open && !!el("edit-random-age")');
+  await ev('el("close-creator").click()');assert.deepEqual(errors,[]);
+  console.log('Character studio passed · bilingual search, random locks, face auditions, shape controls, shared actors, downloaded JSON, import, collision handling and restored custom actions.');
   console.log('Preset gallery passed · desktop and mobile, HTTP and file links, filtered page and original actor return after recasting or reload, browser back/forward, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{

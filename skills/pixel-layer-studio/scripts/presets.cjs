@@ -7,9 +7,9 @@ const {webcrypto} = require('node:crypto');
 const {parseArgs} = require('node:util');
 
 const {values,positionals} = parseArgs({allowPositionals:true,options:Object.fromEntries(
-  ['root','actor','partner','actions','scene','from','id','label','patch','person'].map(name=>[name,{type:'string'}]))});
+  ['root','actor','partner','actions','scene','from','id','label','patch','person','lang'].map(name=>[name,{type:'string'}]))});
 const [command,kind,query=''] = positionals;
-const help = `Usage: node presets.cjs <command> [--root path/to/pine-pixel-world]
+const help = `Usage: node presets.cjs <command> [--root path/to/pixel-layer-studio] [--lang en|zh]
   list people|actions|scenes|items [query] [--actor ID]
   inspect people|actions|scenes|items ID
   compose --actor ID --actions ID,ID [--partner ID] [--scene ID] [--person recipe.json]
@@ -20,7 +20,7 @@ const print = data => console.log(JSON.stringify(data,null,2));
 
 function catalogue() {
   const root = path.resolve(values.root || '.');
-  if (!fs.existsSync(path.join(root,'preset-collection.js'))) throw Error('请在松溪源码根目录运行，或通过 --root 指定目录');
+  if (!fs.existsSync(path.join(root,'preset-collection.js'))) throw Error('请在项目源码根目录运行，或通过 --root 指定目录');
   const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
   const ctx = vm.createContext({structuredClone,crypto:webcrypto});
   function load(name) {
@@ -46,7 +46,8 @@ function exercise(plan) {
 }
 function run() {
   if(!command || command==='help'){console.log(help);return;}
-  const {PinePresets:P,PineMotion:M,PineWorld:W,PineLooks:L,PineWardrobe:files}=catalogue();
+  const {PinePresets:P,PineMotion:M,PineWorld:W,PineLooks:L,PineWardrobe:files,LayerLocale:i18n}=catalogue();
+  i18n.set(values.lang || 'zh');
   const tables={people:P.people,actions:M.actions,scenes:P.scenes,items:W.items};
   if(command==='list' || command==='inspect') {
     if(!Object.hasOwn(tables,kind)) throw Error(help);
@@ -57,11 +58,19 @@ function run() {
     }
     const actor=values.actor && P.person(values.actor);
     if(values.actor && !actor) throw Error('找不到人物 · '+values.actor);
-    const records=kind==='actions' ? M.findActions(actor,{query,eitherRole:true}) :
-      [...table.values()].filter(d=>[d.id,d.label,d.base,P.ages[d.base],d.group,W.families[d.family],W.realms[d.realm],
-        d.identity?.role,...Object.values(d.parts||{})].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase()));
-    print(records.map(d=>({id:d.id,label:d.label,...(d.base?{age:d.base}:{}),
-      ...(d.group?{group:d.group,seconds:d.seconds}:{}),...(d.family?{family:d.family}:{})})));return;
+    const words=query.toLowerCase().trim().split(/\s+/);
+    const eligible=kind==='actions' ? M.findActions(actor,{eitherRole:true}) : [...table.values()];
+    const records=eligible.filter(d=>{
+      const available=[d.id,d.label,i18n.englishName(kind,d),d.keywords,d.base,P.ages[d.base],d.group,d.group && i18n.englishOption(d.domain,d.group),
+        d.identity?.role,W.families[d.family],W.realms[d.realm],...Object.values(d.parts || {})];
+      if(d.resources) for(const id of [...d.resources.items,...d.resources.fixtures.map(p=>p.kind)]) {
+        const item=W.items.get(id);if(item) available.push(item.id,item.label,i18n.englishName('items',item));
+      }
+      const text=available.filter(Boolean).join(' ').toLowerCase();
+      return words.every(word=>text.includes(word));
+    });
+    print(records.map(d=>({id:d.id,label:i18n.name(kind,d),...(d.base?{age:d.base}:{}),
+      ...(d.group?{group:i18n.category(d.group),seconds:d.seconds}:{}),...(d.family?{family:d.family}:{})})));return;
   }
   if(command==='derive') {
     const source=P.people.get(values.from);
