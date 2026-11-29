@@ -33,6 +33,7 @@ main {max-width:1440px;margin:auto;padding:0 clamp(16px,4vw,68px) 35px}
 .heading {display:flex;align-items:end;justify-content:space-between;gap:16px;padding:25px 0 21px}
 h1 {font-size:clamp(1.9rem,3.3vw,3rem);letter-spacing:-.04em;line-height:1.22}
 .heading p {margin-top:6px;color:var(--muted)}
+#return-person {display:inline-block;margin-bottom:6px;padding:5px 0;color:var(--pine);font-size:.92rem;font-weight:650}
 #total,#matches,#pick-count,.pager span,.angle-bar span {color:var(--muted);font-variant-numeric:tabular-nums;font-size:.85rem}
 #total {white-space:nowrap}
 .work-area {display:grid;grid-template-columns:minmax(290px,.84fr) minmax(410px,1.35fr);gap:clamp(18px,2.4vw,36px);align-items:start}

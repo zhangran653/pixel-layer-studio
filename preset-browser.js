@@ -11,6 +11,7 @@
   const clips=[...new Set([...featured.map(id=>M.actions.get(id)),...M.actions.values()])];
   const peopleById=new Map(people.map(e=>[e.key,e]));
   const preview=$('preview'), pageSize=9;
+  const peopleFacets=['era','series','hair','garment','gear','season','region','field','setting','profile'];
   const groupNames=roles=>roles.map(tags=>tags.map(t=>P.ages[t] || (t==='mandible'?'可开合下颌':t)).join('、')).join(' ＋ ');
   const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase();
   const contains=(value,q)=>norm(q).split(/\s+/).every(w=>norm(value).includes(w));
@@ -33,22 +34,34 @@
     for(const [k,v] of Object.entries(values)) if(v!==undefined && v!==null && v!=='') p.set(k,v);
     return '#'+p.toString();
   }
+  function readPeopleList(p) {
+    const list={q:p.get('q') || ''}, page=Number(p.get('page'));
+    if(Number.isSafeInteger(page) && page>0) list.page=page;
+    for(const key of ['age',...peopleFacets]) {
+      const value=p.get(key);
+      if(value && Object.hasOwn(pineCharacterGallery.dimensions[key][1],value)) list[key]=value;
+    }
+    return list;
+  }
   function read() {
     const q=new URLSearchParams(location.search), f=new URLSearchParams(location.hash.slice(1));
     const p=f.has('view') ? f : q;
     const view=p.get('view') || (p.has('scene')?'world':'people');
     const actor=P.person(p.get('actor') || p.get('person') || p.get('preset'))?.id;
+    const from=new URLSearchParams(p.get('from') || '');
     return {view:Object.hasOwn(sections,view)?view:'people',actor,partner:P.person(p.get('partner'))?.id,
       action:M.actions.has(p.get('action'))?p.get('action'):undefined,
       scene:P.scenes.has(p.get('scene'))?p.get('scene'):undefined,item:W.items.has(p.get('item'))?p.get('item'):undefined,
       shelf:p.get('shelf')==='items'||p.has('item')?'items':'scenes',scope:p.get('scope')==='actor' && actor?'actor':'all',
-      series:p.get('series') || '',domain:M.domainLabels[p.get('domain')]?p.get('domain'):''};
+      ...(view==='people' ? {list:readPeopleList(p)} : {}),
+      ...(view==='actions' && from.get('view')==='people' && P.people.has(from.get('actor')) ? {from:from.toString()} : {}),
+      domain:M.domainLabels[p.get('domain')]?p.get('domain'):''};
   }
   function go(values) {
     const target=hash(values);
     if(location.hash!==target) location.hash=target;
   }
-  const filters=Object.fromEntries(['people','actions','scenes','items'].map(key=>[key,{q:'',page:1}]));
+  const filters=Object.fromEntries(['people','actions','scenes','items'].map(key=>[key,{q:''}]));
   let route, actor, clip, take, scene, item, shelf, activeFilter, currentId;
   let angle=20, phase=.17, playing=false, raf=0, lastTick=0, face=false, inside=false, detail=true;
   let personMirror, actionPaint, worldPaint, pickerKind, pickerPage, pickerAge, pickerCandidates, lastFocus;
@@ -64,15 +77,31 @@
     return [sports,P.person('look_coffee_brewer'),P.person('look_workshop_baby'),...allActors()].find(p=>p && M.accepts(c,0,p));
   }
   function stop() { playing=false; cancelAnimationFrame(raf); raf=0; lastTick=0; }
+  function peopleAddress(id) {
+    const list=filters.people;
+    const address={view:'people',actor:id,action:route.action,partner:route.partner,page:list.page,q:list.q};
+    for(const key of ['age',...peopleFacets]) if(list[key]) address[key]=list[key];
+    return address;
+  }
+  function syncPeopleLinks() {
+    const address=hash(peopleAddress(actor.id));
+    if(location.hash!==address) history.replaceState(history.state,'',address);
+    $('main-nav').querySelector('[data-view="people"]').href=address;
+    for(const a of document.querySelectorAll('#person-actions, #main-nav [data-view="actions"]')) {
+      const target=new URLSearchParams(a.hash.slice(1));
+      target.set('from',address.slice(1));
+      a.hash=target.toString();
+    }
+  }
   function update() {
     const old=route; route=read();
     const view=route.view;
     shelf=view==='world'?route.shelf:view;
+    if(view==='people') filters.people=route.list || {q:''};
     activeFilter=filters[shelf];
-    if (activeFilter && (!old || old.view!==view || old.scope!==route.scope || old.domain!==route.domain)) {
+    if (view!=='people' && activeFilter && (!old || old.view!==view || old.scope!==route.scope || old.domain!==route.domain)) {
       activeFilter.page=1;
       if(view==='actions' && route.domain) {activeFilter.domain=route.domain;activeFilter.group='';}
-      if(view==='people' && route.series) activeFilter.series=route.series;
     }
     if(old?.view!==view) { window.scrollTo(0,0); face=false; }
     stop();
@@ -99,12 +128,27 @@
     }
     const [title,subtitle,short]=sections[view];
     document.title=title+' · 松溪像素世界'; $('title').textContent=title; $('subtitle').textContent=subtitle;
+    const back=$('return-person');
+    back.hidden=!route.from;
+    if(route.from) {
+      const origin=new URLSearchParams(route.from), page=readPeopleList(origin).page;
+      const label='返回人物图鉴'+(page ? ' · 第 '+page+' 页' : '');
+      back.href='#'+route.from;
+      back.textContent='← '+label;
+      back.title=P.people.get(origin.get('actor')).label;
+      back.setAttribute('aria-label',label+'，'+back.title);
+    }
     $('total').textContent=({people:P.people.size+' 位预设人物',actions:M.actions.size+' 段独立动作',world:P.scenes.size+' 个场景 · '+W.items.size+' 件物品',skills:'MIT 许可'})[view];
     for(const a of $('main-nav').children) {
       const dest=a.dataset.view; a.toggleAttribute('aria-current',dest===view);
       if(dest===view) a.setAttribute('aria-current','page');
+      if(dest==='people') {
+        a.href=route.from ? back.hash : hash(peopleAddress(route.actor));
+        continue;
+      }
       a.href=hash({view:dest,actor:route.actor,action:route.action,partner:route.partner,
-        ...(dest==='actions' && view==='people' && actorId ? {scope:'actor'} : {}),...(dest==='world'?{scene:route.scene}:{})});
+        ...(dest==='actions' && view==='people' && actorId ? {scope:'actor'} : {}),...(dest==='world'?{scene:route.scene}:{}),
+        ...(dest==='actions' && route.from ? {scope:route.scope,from:route.from} : {})});
     }
     $('skills').hidden=view!=='skills'; $('work-area').hidden=view==='skills';
     cancelThumbs();
@@ -114,6 +158,11 @@
     $('query').placeholder=({people:'搜索人物、穿搭或系列',actions:'搜索动作、器材或关键词',items:'搜索名称、类型或时代',scenes:'搜索场景、物件或时代'})[shelf];
     $('query').value=activeFilter.q;
     buildFilters(); buildInspector(); drawGrid(); paint();
+    if(view==='people' && old?.from && '#'+old.from===location.hash) {
+      const target=[...$('grid').children].find(card=>card.dataset.id===actor.id) || $('browse-title');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'nearest'});
+    } else if(view==='actions' && old?.view==='people' && route.from) back.focus({preventScroll:true});
   }
   function facet(key,label,entries) {
     const wrapper=make('label',label+' '), select=make('select');
@@ -140,8 +189,8 @@
     if(shelf==='people') {
       chips({'':'全部年龄',...P.ages},'age');
       const more=make('details'), summary=make('summary','穿搭与系列筛选');
-      more.open=!!wasOpen || !!activeFilter.series;
-      for(const key of ['era','series','hair','garment','gear','season','region','field','setting','profile']) {
+      more.open=!!wasOpen || peopleFacets.some(key=>activeFilter[key]);
+      for(const key of peopleFacets) {
         const [name,choices]=pineCharacterGallery.dimensions[key];row.append(facet(key,name,choices));
       }
       more.append(summary,row); facets.append(more);
@@ -206,7 +255,7 @@
     return [e.id,e.label,W.realms[e.realm]+' · '+e.score.scene.length+' 件物品'];
   }
   function choose(id) {
-    if(shelf==='people') go({view:'people',actor:id,action:route.action,partner:route.partner});
+    if(shelf==='people') go(peopleAddress(id));
     if(shelf==='actions') go({...route,view:'actions',action:id});
     if(shelf==='items') go({...route,view:'world',shelf:'items',item:id});
     if(shelf==='scenes') go({view:'world',shelf:'scenes',scene:id,actor:route.actor,action:route.action});
@@ -248,7 +297,12 @@
     const cardFocus=focus.closest('#grid .card')?.dataset.id, pageFocus=$('pager').contains(focus) && focus.textContent;
     cancelThumbs();
     const results=found(), count=Math.max(1,Math.ceil(results.length/pageSize));
+    if(shelf==='people' && !activeFilter.page) {
+      const index=results.findIndex(e=>e.key===actor.id);
+      activeFilter.page=1+Math.floor(Math.max(0,index)/pageSize);
+    }
     activeFilter.page=Math.min(count,activeFilter.page||1);
+    if(shelf==='people') syncPeopleLinks();
     $('matches').textContent='共 '+results.length+({people:' 位',actions:' 段',items:' 件',scenes:' 个'})[shelf];
     const grid=$('grid');grid.replaceChildren();
     if(!results.length) {const empty=make('div','没有符合条件的预设。','empty'); empty.append(button('清除筛选',clearFilters));grid.append(empty);}
@@ -294,8 +348,9 @@
       details.append(palette);
       const available=M.findActions(actor,{eitherRole:true});
       const action=available.find(c=>c.id===route.action) || available.find(c=>c.id===(doc.base==='baby'?'cradle':'wave')) || available[0];
-      const a=link('用此人物选动作 →',{view:'actions',actor:doc.id,action:action.id,scope:'actor',partner:route.partner});
-      a.className='primary'; controls.append(a,make('small',available.length+' 段可演'));
+      const a=link('用此人物选动作 →',{view:'actions',actor:doc.id,action:action.id,scope:'actor',partner:route.partner,
+        from:hash(peopleAddress(doc.id)).slice(1)});
+      a.id='person-actions'; a.className='primary'; controls.append(a,make('small',available.length+' 段可演'));
     } else if(shelf==='actions') {
       title.textContent=clip.label;desc.textContent=[M.domainLabels[clip.domain],clip.group,clip.seconds+' 秒',clip.roles.length===2?'双人':'单人'].filter(Boolean).join(' · ');
       const member=(name,p,kind)=>{
@@ -436,7 +491,7 @@
     for(const p of matches.slice((pickerPage-1)*8,pickerPage*8)) {
       const b=button(p.label,()=>{
         $('picker').close();
-        go({view:'actions',action:clip.id,scope:route.scope,actor:pickerKind==='actor'?p.id:actor.id,
+        go({...route,action:clip.id,actor:pickerKind==='actor'?p.id:actor.id,
           partner:pickerKind==='partner'?p.id:undefined});
       });
       b.dataset.id=p.id;

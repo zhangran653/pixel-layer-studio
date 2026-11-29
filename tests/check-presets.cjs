@@ -58,13 +58,24 @@ async function main() {
   assert.ok(await ev('PinePresets.people.size>=500'));
   assert.equal(await ev('PinePresets.people.has("look_body_female")'),false);
   const firstPage=await ev('cards()');await ev('el("pager").lastChild.click()');
-  assert.ok((await ev('cards()')).every(id=>!firstPage.includes(id)));
+  const secondPage=await ev('cards()');
+  assert.ok(secondPage.every(id=>!firstPage.includes(id)));
+  assert.ok(await ev('new URLSearchParams(el("person-actions").hash.slice(1)).get("from")===location.hash.slice(1)'));
   await ev('fire("query","绝无此预设zz")');assert.deepEqual(await ev('cards()'),[]);
   await ev('el("grid").querySelector("button").click();[...el("quick").children].find(b=>b.textContent==="婴儿").click()');
   assert.ok(await ev('cards().length>0 && cards().every(id=>PinePresets.people.get(id).base==="baby")'));
+  await ev('fire("query","婴儿");const era=el("facets").querySelector("[data-filter=era]");era.value="modern";era.dispatchEvent(new Event("change"));el("pager").lastChild.click()');
+  const filteredPage=await ev('cards()');
+  assert.equal(await ev('el("pager").querySelector("select").value'),'2');
   const baby=await ev('cards()[0]');await ev('el("grid").querySelector("button").click()');
   await until('location.hash.includes("actor=") && el("selection").textContent===PinePresets.person('+JSON.stringify(baby)+').label');
+  const origin=await ev('location.href');
+  const restored='document.activeElement?.dataset.id==='+JSON.stringify(baby)+' && el("pager").querySelector("select")?.value==="2"';
   await ev('el("controls").querySelector("a").click()');await until('el("selection").textContent==="抱起轻摇"');
+  assert.equal(await ev('el("return-person").href'),origin);
+  await ev('history.back()');await until(restored);
+  assert.deepEqual(await ev('cards()'),filteredPage);
+  await ev('history.forward()');await until('el("selection").textContent==="抱起轻摇"');
   assert.ok(await ev('el("details").textContent.includes(PinePresets.person('+JSON.stringify(baby)+').label)'));
   assert.ok(await ev('el("incompatible").hidden && !!el("play")'));
   assert.ok(await ev('PinePresets.compose('+JSON.stringify(baby)+',["cradle"]).score.steps[0].actors[1]==='+JSON.stringify(baby)));
@@ -80,6 +91,13 @@ async function main() {
   await ev('el("resolve-cast").click();fire("pick-query","橘红运动衫");el("pick-list").firstChild.click()');
   await until('location.hash.includes("look_court_club") && !!el("play")');
   assert.ok(await ev('el("details").textContent.includes("穿线网球拍") && el("details").textContent.includes("草绿色网球")'));
+  await send('Page.reload',{ignoreCache:true});await until('!!el("play") && !el("return-person").hidden');
+  assert.equal(await ev('el("return-person").href'),origin);
+  await ev('el("return-person").click()');await until(restored);
+  assert.equal(await ev('location.href'),origin);
+  assert.deepEqual(await ev('cards()'),filteredPage);
+  assert.ok(await ev('el("query").value==="婴儿" && el("facets").querySelector("[data-filter=era]").value==="modern" && el("quick").querySelector("[aria-pressed=true]").textContent==="婴儿" && el("grid").querySelector("[aria-pressed=true]").dataset.id==='+JSON.stringify(baby)));
+  await ev('history.back()');await until('el("details").textContent.includes("穿线网球拍") && !!el("play")');
   const pose=await ev('ink()');await ev('fire("scrub",190)');assert.notEqual(await ev('ink()'),pose);
   await ev('el("play").click()');await until('el("scrub").value!=="190"');await ev('el("play").click()');
   await ev('fire("query","");[...el("quick").children].find(b=>b.textContent==="体育运动").click()');
@@ -101,11 +119,19 @@ async function main() {
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await navigate(pathToFileURL(path.join(root,'studio.html')).href+'?actor=look_court_club&action=ski-carve','el("selection").textContent==="双板换刃转弯"');
   assert.ok(await ev('el("details").textContent.includes("雪杖 ×2") && document.documentElement.scrollWidth<=innerWidth'));
+  assert.ok(await ev('el("return-person").hidden'));
+  const file=pathToFileURL(path.join(root,'index.html')).href;
+  await navigate(file+'#view=people&actor='+secondPage[2],'el("grid").querySelector("[aria-pressed=true]")?.dataset.id==='+JSON.stringify(secondPage[2]));
+  assert.deepEqual(await ev('cards()'),secondPage);
+  await ev('el("person-actions").click()');await until('!el("return-person").hidden');
+  assert.ok(await ev('el("return-person").textContent.includes("第 2 页") && document.documentElement.scrollWidth<=innerWidth'));
+  await ev('el("return-person").click()');await until('document.activeElement?.dataset.id==='+JSON.stringify(secondPage[2]));
+  assert.deepEqual(await ev('cards()'),secondPage);
   assert.deepEqual(await ev('storageTouches'),[]);
   await navigate(pathToFileURL(path.join(root,'atelier.html')).href+'?preset=look_body_female','cards().length===9');
   assert.ok(await ev('!document.body.innerText.includes("女性体型样本") && !location.hash.includes("view=actions")'));
   assert.deepEqual(await ev('storageTouches'),[]);assert.deepEqual(errors,[]);
-  console.log('Preset gallery passed · desktop and mobile, HTTP and file links, age filters, pagination, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
+  console.log('Preset gallery passed · desktop and mobile, HTTP and file links, filtered page and original actor return after recasting or reload, browser back/forward, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
   if(browser && browser.exitCode===null && !browser.signalCode) {
