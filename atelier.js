@@ -467,7 +467,7 @@
       const pin = draft.packs[looks.core];
       apply(field.value);
       changed();
-      if (['feature-paint','infant-chin','infant-nose','portrait-ink','face-surface','clothing-cut','bottom'].includes(id) ||
+      if (['face-finish','mouth-rest','feature-paint','infant-chin','infant-nose','portrait-ink','face-surface','clothing-cut','bottom'].includes(id) ||
           ((tab === 'wear' || tab === 'shape') && pin !== draft.packs[looks.core])) {
         fields();
         $('edit-' + id)?.focus({ preventScroll: true });
@@ -660,6 +660,11 @@
       picker('婴儿鼻部','infant-nose',[['prior','原有鼻形'],['nursery','浅鼻根与圆鼻头']],
         draft.infantNose || 'prior', value => { draft = value === 'nursery' ? looks.withInfantNose(draft) : looks.withoutInfantNose(draft); })
     );
+    if (draft.face?.finish && draft.face.finish !== 'original') area.append(picker('静止唇线', 'mouth-rest',
+      [['','原配方'], ...Object.entries(looks.mouthRests)], draft.face.mouthRest || '', value => {
+        if (value) draft.face.mouthRest = value;
+        else delete draft.face.mouthRest;
+      }));
     if (acting && gameFace) area.append(picker('平时神情', 'rest-expression',
       [['','随五官'], ...Object.entries(looks.restExpressions)], draft.face.restExpression || '', value => {
         if (value) draft.face.restExpression = value;
@@ -700,6 +705,10 @@
       if (draft.faceSurface) {
         comparison.href = 'studies/pixel-structure/face-surface.webp';
         comparison.textContent = '眼眶和嘴角的三向结构对照';
+      }
+      if (draft.face?.mouthRest) {
+        comparison.href = 'studies/pixel-structure/resting-mouth-motion.webp';
+        comparison.textContent = '四种静止唇线与微笑、张嘴对照';
       }
     }
     guide.open = expandedFields.get('turnaround') === true;

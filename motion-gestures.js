@@ -74,14 +74,14 @@ const activityMotion = (() => {
       if (
         !key ||
         typeof key !== 'object' ||
-        Object.keys(key).some((k) => !['at', 'blink', 'jawOpen', 'gaze'].includes(k) && !Object.hasOwn(defaults, k))
+        Object.keys(key).some((k) => !['at', 'blink', 'jawOpen', 'smile', 'gaze'].includes(k) && !Object.hasOwn(defaults, k))
       )
         throw Error('无效的手势关键帧字段');
       if (!Number.isFinite(key.at) || (i && key.at <= keys[i - 1].at)) throw Error('关键帧时间须严格递增');
-      const next = { at: key.at, blink: key.blink ?? 0, jawOpen: key.jawOpen ?? 0, gaze:key.gaze ?? [0,0] };
+      const next = { at: key.at, blink: key.blink ?? 0, jawOpen: key.jawOpen ?? 0, smile:key.smile ?? 0, gaze:key.gaze ?? [0,0] };
       if (!Array.isArray(next.gaze) || next.gaze.length !== 2 || !next.gaze.every(v => Number.isFinite(v) && Math.abs(v) <= 1))
         throw Error('手势视线需要两个 -1 至 1 的数值');
-      for (const name of ['blink', 'jawOpen']) {
+      for (const name of ['blink', 'jawOpen', 'smile']) {
         if (!Number.isFinite(next[name]) || next[name] < 0 || next[name] > 1)
           throw Error('面部动作通道须在 0 至 1 · ' + name);
       }
@@ -118,7 +118,7 @@ const activityMotion = (() => {
       ch.hipOffset = (ch.hipOffset || zero).map((p, i) => p + shift[i] * r.height);
       ch.blink = Math.max(blink(u), mix(first.blink, last.blink, w));
       ch.jawOpen = mix(first.jawOpen, last.jawOpen, w);
-      if (r.facialActing) ch.faceCue = { gaze:channel('gaze') };
+      if (r.facialActing) ch.faceCue = { gaze:channel('gaze'), smile:mix(first.smile,last.smile,w) };
       const rest = pose(r, ch);
       ch.hands = ['right','left'].map((name,i)=>{
         const target = v => {
@@ -333,7 +333,8 @@ const gestureActions = (() => {
     ],
     '惊讶 惊喜'
   );
-  const laugh = { right: [0.39, -0.21, 0.15], left: [0.29, -0.39, -0.57], body: [0, 0.14, 0], blink: 0.79 };
+  const laugh = { right: [0.39, -0.21, 0.15], left: [0.29, -0.39, -0.57], body: [0, 0.14, 0], blink: 0.79,
+    smile:.88, jawOpen:.34 };
   add(
     'laugh',
     '掩嘴大笑',
@@ -342,9 +343,9 @@ const gestureActions = (() => {
     everyone,
     [
       [0.18, laugh],
-      [0.31, { ...laugh, body: [0, -0.02, 0.055] }],
+      [0.31, { ...laugh, body: [0, -0.02, 0.055], jawOpen:.16 }],
       [0.45, laugh],
-      [0.57, { ...laugh, body: [0, -0.03, -0.035] }],
+      [0.57, { ...laugh, body: [0, -0.03, -0.035], jawOpen:.19 }],
       [0.72, laugh]
     ],
     '开心 高兴 笑'

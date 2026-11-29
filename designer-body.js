@@ -841,7 +841,8 @@ const pineDesignerBody = (() => {
       lidTop:animationEye.up*eyeOpen, lidBottom:animationEye.down*eyeOpen,
       mouthHalf:restingMouth.width*lipSpan, lateralDepth:fit.ry/fit.rx, ...(softProfile ? {softProfile:true} : {}),
       ...(softPixels ? {softPixels:true} : {}), ...(storybook ? {storybook:true,upperLipHeight:restingMouth.upperHeight} : {}),
-      ...(featureGuide?.shapedLips ? {lipPads:restingMouth.pads} : {}),
+      ...(restingMouth.pads ? {lipPads:restingMouth.pads} : {}),
+      ...(softPixels && recipe.face?.mouthRest ? {mouthRest:recipe.face.mouthRest} : {}),
       ...(brim ? {brimEdge:[brim.center[2]-brim.size[2],brim.center[0]+brim.size[0]]} : {})
     } : null;
     const skinShape = gameFace

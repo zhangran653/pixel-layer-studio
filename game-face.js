@@ -229,7 +229,7 @@ const pineGameFace = (() => {
   }
   // Draw upwards from the underside of the infant chin to an existing row just
   // under the lower lip. The lip supplies the depth for this particular face.
-  function sculptInfantChin(rows, mouth, shape, style) {
+  function sculptInfantChin(rows, mouth, shape, style, oralSupport) {
     const rounded = style === 'round';
     const supported = rounded || style === 'full' || style === pinePortraitStyles.chinPadRelease;
     const ringIndex = h => clamp(Math.round((1 + h) * rings / 2), 0, rings);
@@ -247,7 +247,7 @@ const pineGameFace = (() => {
     if (rounded) {
       padH = shortPad + .014;
       bottomH = Math.max(-.99, throatH - .017);
-      tip = lip - .020 + .038 * projection;
+      tip = lip - (oralSupport ? .007 : .020) + .038 * projection;
       undersideX = lip - .30 - .025 * roundness;
     } else if (supported) {
       padH = shortPad - .046;
@@ -306,7 +306,7 @@ const pineGameFace = (() => {
   // Draw one continuous profile from the upper lip, past the labiomental
   // crease and chin pad, onto the underside. Depths follow this face's lips
   // and existing jaw base. The ear-side hinge and lateral jaw keep their fit.
-  function sculptLipChin(rows, age, mouth, noseBase, shape, noseTip) {
+  function sculptLipChin(rows, age, mouth, noseBase, shape, noseTip, oralSupport) {
     const index = h => clamp(Math.round((1+h)*rings/2),0,rings);
     const bottomH = 2*rows.findIndex(r=>r.width>.008)/rings-1;
     const height = mouth-bottomH;
@@ -324,14 +324,14 @@ const pineGameFace = (() => {
       const baseX = Math.max(depth(baseT),upper+.003);
       const upperX = upper-.007+.012*(shape.upperLipFullness || 0);
       const lowerX = upperX-.007+.015*(shape.lowerLipFullness || 0);
-      const chinX = lowerX-height*(.113-.12*(shape.chinProjection || 0));
+      const chinX = lowerX-height*((oralSupport ? .068 : .113)-.12*(shape.chinProjection || 0));
       contour = curve([top,baseT,-.12,-.055,.017,.105,.25,.35,chinT,.67,under,.92,1],
-        [depth(top),baseX,upperX-.008,upperX,upperX-.020,lowerX,lowerX-.025,
+        [depth(top),baseX,upperX-.008,upperX,upperX-.020,lowerX,lowerX-(oralSupport ? .018 : .025),
           chinX-.004,chinX,chinX+.53*(depth(.69)-chinX),.12*chinX+.88*depth(under),depth(.92),depth(1)]);
     } else {
       const lower = upper-height*((age === 'adult' ? .033 : .021)-.028*(shape.lowerLipFullness || 0));
       const setBack = (age === 'adult' ? .157 : age === 'child' ? .110 : .083)-.14*(shape.chinProjection || 0);
-      const pad = lower-height*setBack;
+      const pad = lower-height*(setBack-(oralSupport ? .035 : 0));
       const crease = pad+height*((age === 'adult' ? .048 : .020)-.018*(shape.jawDefinition || 0));
       top = -clamp((noseBase-mouth)/height*.88,.13,.26);
       contour = curve([top,-.085,-.012,.079,.17,.34,chinT,.68,under,.92,1],
@@ -355,17 +355,21 @@ const pineGameFace = (() => {
   function sculptLipPads(rows, mouth, layout, age) {
     const [upper,lower] = layout.lipPads;
     const strength = {adult:.72,child:.57,toddler:.39,baby:.25}[age];
-    const first = Math.max(0,Math.ceil((1+mouth-lower)*rings/2));
-    const last = Math.min(rings,Math.floor((1+mouth+upper)*rings/2));
+    const contact = contactCurves[layout.mouthRest], scale = mouthCurveScale[age];
+    const margin = contact ? .05*scale : 0;
+    const first = Math.max(0,Math.ceil((1+mouth-lower-margin)*rings/2));
+    const last = Math.min(rings,Math.floor((1+mouth+upper+margin)*rings/2));
     for (let i=first;i<=last;i++) {
       const row = rows[i], h = 2*i/rings-1-mouth;
-      const depth = h > 0 ? upper : lower;
-      const t = Math.abs(h)/depth;
-      const relief = strength*(depth-(h > 0 ? .047 : .052))*4*t*(1-t);
       for (let j=0;j<=steps;j++) {
         const across = j/steps*row.width/layout.mouthHalf;
         if (across >= 1) break;
-        const weight = (1-across*across)**2;
+        const offset = contact ? h-scale*contact(across) : h;
+        const depth = offset > 0 ? upper : lower;
+        const t = Math.abs(offset)/depth;
+        if (t >= 1) continue;
+        const relief = strength*(depth-(offset > 0 ? .047 : .052))*4*t*(1-t);
+        const weight = contact ? .66*(1-ramp(across,.24,.93)) : (1-across*across)**2;
         row.face[j] += relief*weight;
       }
       row.fore = row.face[0]-row.axis;
@@ -400,8 +404,10 @@ const pineGameFace = (() => {
     }
     const softPixels = !!layout?.softPixels;
     const noseBase = eye - eyeMouth * tipAt * (infantNose ? 1.40 : drawnAdult ? 1.43 : softPixels ? 1.34 : .88/.61);
-    const archFall = layout && layout.mouthHalf * layout.lateralDepth *
-      (.54 + .11*value('lipProjection') + .06*value('jawDefinition'));
+    const supported = !!layout?.mouthRest;
+    const archFall = layout && layout.mouthHalf * layout.lateralDepth * (supported
+      ? .32 + .045*value('lipProjection') + .035*value('jawDefinition')
+      : .54 + .11*value('lipProjection') + .06*value('jawDefinition'));
     const orbitCenter = layout?.eyeCenter ?? .48, orbitWidth = layout ? 1.20*layout.eyeHalf : .29;
     const reach =
       (infant ? 0.132 : base === 'adult' ? 0.205 : 0.166) *
@@ -492,13 +498,19 @@ const pineGameFace = (() => {
       // horizontal indentation at lip height casts a moustache-shaped stripe.
       const archDepth = (infant ? 0.105 : 0.155) + (drawing ? mix * (infant ? .03 : .07) : 0);
       const oralArc = ramp(eye - h, 0.1, 0.46) * (1 - ramp(-h, 0.76, 0.99)) * archDepth;
-      const mouthBed =
-        mouthDepth * bell(h, mouth, 0.19) +
+      const mouthBed = supported
+        ? mouthDepth * bell(h,mouth,.22) + upper*(.016+.012*value('upperLipFullness')) +
+          lower*(.023+.014*value('lowerLipFullness')) - (infant ? .012 : .022)*fold
+        : mouthDepth * bell(h, mouth, 0.19) +
         upper * (0.041 + 0.014 * value('upperLipFullness')) +
         lower * (0.053 + 0.018 * value('lowerLipFullness')) -
         (painted ? (infant ? .047 : .071) : .024) * fold;
-      const mouthBand = layout && ramp(h,mouth-.25,mouth-.04) * (1-ramp(h,mouth+.06,Math.max(mouth+.13,noseBase+.08))) *
-        (infant ? .48 : base === 'toddler' ? .68 : .91);
+      // A broad cushion underneath both lips blends into the cheeks and chin.
+      // Taking depth out of just the centre would leave the corners sunken.
+      const cushion = supported ? ramp(h,mouth-.31,mouth-.07) *
+        (1-ramp(h,mouth+.05,Math.max(mouth+.17,noseBase+.05))) : 0;
+      const mouthBand = supported ? cushion : layout && ramp(h,mouth-.25,mouth-.04) *
+        (1-ramp(h,mouth+.06,Math.max(mouth+.13,noseBase+.08))) * (infant ? .48 : base === 'toddler' ? .68 : .91);
       const lidH = layout && (h-eye) / (h >= eye ? layout.lidTop : layout.lidBottom);
       const lidBand = layout && (1-ramp(Math.abs(lidH),.72,1.70));
       const ring = {
@@ -519,14 +531,15 @@ const pineGameFace = (() => {
           nose * (infantNose || softPixels ? Math.max(0, 1 - (y / bulbWidth) ** 2) ** 1.28 : bell(y, 0, noseWidth)) +
           wing * bell(y, noseWidth * (drawnAdult ? .84 : .74), noseWidth * (drawnAdult ? .76 : .60)) +
           mouthBed * bell(y, 0, 0.41) -
-          oralArc * ramp(y, 0.025, 0.43) * (1 - ramp(y, 0.61, 0.9)) -
+          oralArc * (1-.56*cushion) * ramp(y, 0.025, 0.43) * (1 - ramp(y, 0.61, 0.9)) -
           socket;
         if (layout) {
           // Across the mouth, the turning point belongs to this person's
           // commissure. Beyond it the measured cheek section takes over.
           if (mouthBand > 0) {
             const q = y/layout.mouthHalf;
-            const weight = mouthBand * ramp(q,.04,.72) * (1-ramp(q,1.02,1.90));
+            const weight = supported ? mouthBand*ramp(q,.04,.66)*(1-ramp(q,1.01,1.76))
+              : mouthBand * ramp(q,.04,.72) * (1-ramp(q,1.02,1.90));
             const arc = q <= 1 ? q*q : 2*q-1;
             const dental = mid + mouthBed - archFall*arc;
             f += weight*(dental-f);
@@ -559,9 +572,9 @@ const pineGameFace = (() => {
       ring.fore = ring.face[0] - ring.axis;
       return ring;
     });
-    const chin = infantChin ? sculptInfantChin(rowList, mouth, shape, infantChin) : null;
+    const chin = infantChin ? sculptInfantChin(rowList, mouth, shape, infantChin, supported) : null;
     const tip = eye - (drawnAdult ? eyeMouth : eye-mouth)*tipAt;
-    const lipChin = layout?.softProfile && !infant ? sculptLipChin(rowList,base,mouth,noseBase,shape,drawnAdult ? tip : undefined) : null;
+    const lipChin = layout?.softProfile && !infant ? sculptLipChin(rowList,base,mouth,noseBase,shape,drawnAdult ? tip : undefined,supported) : null;
     if (layout?.lipPads) sculptLipPads(rowList,mouth,layout,base);
     if (infantProfile) {
       // Carry the outline over the upper occiput into the original cap. These
@@ -716,7 +729,7 @@ const pineGameFace = (() => {
       brow:(rest === 'curious' ? .031 : 0) + .014*up,
       lift:(rest === 'warm' ? .74 : .46) + .72*smile,
       gap:(rest === 'warm' ? .24 : .045) + .51*smile,
-      jaw:clamp(jawOpen || 0,0,1), rest, smile
+      jaw:clamp(jawOpen || 0,0,1), rest, smile, mouthRest:face.mouthRest
     };
   }
   function paintedEye(guide, shape, off, h, blink, side, k, pitch, acting) {
@@ -808,24 +821,40 @@ const pineGameFace = (() => {
     'soft-smile':lipStudy([-.012,-.011,-.005,.008,.028,.043],[.30,.58,.53,.30,.07,0],[.76,.90,.73,.41,.09,0],.39)
   };
   const lipByName = {...shapedMouths,classic:shapedMouths.relaxed,'upper-full':shapedMouths.bow,'lower-full':shapedMouths.full};
+  // Height of the contact between the lips, independent of their thickness.
+  // Positive Z is up. The middle stations survive the taper at the corner.
+  const contactCurves = {
+    level:curve(lipStations,[.003,.005,.004,.000,-.003,-.003]),
+    bowed:curve(lipStations,[-.011,.001,.018,.011,.001,-.004]),
+    downturned:curve(lipStations,[.010,.012,.009,-.009,-.033,-.044]),
+    upturned:curve(lipStations,[-.011,-.012,-.007,.009,.030,.043])
+  };
+  const mouthCurveScale = {adult:1, child:.84, toddler:.66, baby:.48};
   function mouthBrush(base, guide, name, row, upperScale, lowerScale, acting, softProfile = false, softPixels = false) {
     const young = base === 'toddler' || base === 'baby';
     const drawnAdult = guide.storybook && base === 'adult';
+    const contactCurve = softPixels && contactCurves[acting.mouthRest];
     const smiling = name === 'smile' || name === 'soft-smile' || acting.rest === 'warm';
     const parted = acting.rest === 'curious' && ['small','relaxed','classic','lower-full'].includes(name);
     const bow = ['bow','pursed','full','upper-full','lower-full'].includes(name);
     const gentleSmile = softProfile && smiling && name !== 'smile';
     const restingLift = restingLifts[name] ?? .046;
-    const portrait = guide.shapedLips && (lipByName[name] || shapedMouths.relaxed);
+    const portrait = (guide.shapedLips || contactCurve) && (lipByName[name] || shapedMouths.relaxed);
     const drawing = portrait || (gentleSmile ? mouthDrawings.gentle : smiling ? mouthDrawings.smile : young ? mouthDrawings.bud : parted ? mouthDrawings.open : bow ? mouthDrawings.bow : mouthDrawings.quiet);
-    const width = row[1] * (smiling ? 1.05 : 1.01) * (softPixels && !young && !drawnAdult && !portrait ? 1.11 : 1);
-    const curveScale = base === 'baby' ? .48 : base === 'toddler' ? .66 : base === 'child' ? .84 : 1;
+    const width = contactCurve ? row[1]*(1+.07*acting.smile) :
+      row[1] * (smiling ? 1.05 : 1.01) * (softPixels && !young && !drawnAdult && !portrait ? 1.11 : 1);
+    const curveScale = mouthCurveScale[base];
     const top = (.013 + .72*row[2]) * upperScale * (softPixels ? .78 : 1);
     const bottom = (.021 + .83*row[3]) * lowerScale * (softPixels ? .72 : 1);
-    const gap = softPixels ? (name === 'smile' ? .008 : 0) + .043*acting.jaw + .018*acting.smile :
+    const gap = contactCurve ? 0 : softPixels ? (name === 'smile' ? .008 : 0) + .043*acting.jaw + .018*acting.smile :
       drawing.gap + (name === 'smile' ? .019 : 0) + .054*acting.jaw + .028*acting.smile;
     function seam(q) {
       const a = Math.min(1,Math.abs(q));
+      if (contactCurve) {
+        // A smile draws the outer lip out and up. Opening the jaw separates
+        // the two rims in the volume without bending this resting line.
+        return curveScale*contactCurve(a) + (.088+.036*curveScale)*acting.smile*ramp(a,.28,.98);
+      }
       if (portrait) {
         const lift = .068*acting.smile + (acting.rest === 'warm' && name !== 'smile' && name !== 'soft-smile' ? .028 : 0);
         return curveScale*(portrait.seam(a) + lift*ramp(a,.36,.95));
@@ -852,16 +881,30 @@ const pineGameFace = (() => {
       if (drawnAdult || portrait) {
         // A short shadow where the two lips meet. Leave the outer vermilion
         // close to the local skin and let the rounded pads show their volume.
-        const coverage = Math.min(2.05*pitch,.060)*(1-ramp(a,.53,.89));
-        const contact = Math.max(coverage,stroke*(.79-.21*a));
+        const coverage = contactCurve ? Math.min(2.28*pitch,.072)*(1-ramp(a,.52,.90)) :
+          Math.min(2.05*pitch,.060)*(1-ramp(a,.53,.89));
+        const contact = contactCurve ? Math.max(coverage, Math.min(1.20*pitch,.044)*end)
+          : Math.max(coverage,stroke*(.79-.21*a));
         if (y < .44*contact && y > -opening-.62*contact) {
           if (opening > .05 && y < -.68*opening) return k.lipPetal;
-          const crease = Math.abs(q-.04);
-          const ink = portrait ? portrait.ink*(young ? .78 : 1) : .34;
-          return crease < ink && y < .19*contact ? k.lipLine : a < ink+.25 ? k.upperLip : k.lipCorner;
+          const crease = contactCurve ? a : Math.abs(q-.04);
+          const ink = contactCurve ? .26+.45*portrait.ink : portrait ? portrait.ink*(young ? .78 : 1) : .34;
+          return crease < ink && y < (contactCurve ? .34 : .19)*contact ? k.lipLine : a < ink+.25 ? k.upperLip : k.lipCorner;
         }
         const upper = top*drawing.upper(a)*end;
         const lower = (portrait && young ? 1.05 : .94)*bottom*drawing.lower(a)*end;
+        if (contactCurve) {
+          // The contact mark occupies a sample of its own. Measure the lip
+          // planes from its edges, or a thin lip disappears behind the ink.
+          const above = y-.44*contact, below = -y-.62*contact;
+          if (a<.78 && above>=0 && above<.76*upper)
+            return a<.53 && q>-.35 ? k.lipBody : k.lipCorner;
+          if (a<.76 && below>=0 && below<.87*lower) {
+            if (q>-.47 && q<.20 && below>.38*lower) return k.lipGlow;
+            return a<.51 ? k.lowerLip : k.lipCorner;
+          }
+          return 0;
+        }
         if (a < .74 && y > 0 && y < (.66+.16*q)*upper) return q < -.30 || a > .54 || (portrait && young) ? k.lipCorner : k.lipBody;
         const depth = -y-opening;
         if (a < .72 && depth > 0 && depth < .88*lower)
@@ -890,7 +933,8 @@ const pineGameFace = (() => {
       if (a >= 1 || h < -.39 || h > .20) return false;
       const y = h-seam(q), center = portrait ? 1-ramp(a,.38+.44*portrait.ink,.84+.14*portrait.ink) : 1-ramp(a,.62,1);
       const opening = gap * (1-a*a)**1.5;
-      return y > -opening-.18*center && y < .12*center;
+      return contactCurve ? y > -.115*center && y < .070*center :
+        y > -opening-.18*center && y < .12*center;
     }
     // Once the jaws separate, locate each lip from its moving rim. The
     // actual opening already supplies its dark interior and tongue.
@@ -910,7 +954,7 @@ const pineGameFace = (() => {
       // The mouth patch shares its landmarks with the skin between the nose
       // and chin. Leave the lit cheek open and turn the far corner into it.
       const upper = bell(q,-.22,.72)*bell(h,noseBase*.49,Math.max(.05,noseBase*.49));
-      const corner = bell(q,.89,.45)*bell(h,drawing.seam(.88)-.014,.090);
+      const corner = bell(q,.89,.45)*bell(h,(contactCurve ? seam(.88) : drawing.seam(.88))-.014,.090);
       const under = bell(q,.14,.67)*bell(h,-bottom-.025,.062);
       const chin = bell(q,-.13,.83)*bell(h,-bottom-.136,.088);
       return softProfile ? .032*upper-.021*corner-.020*under+.019*chin : .038*upper-.049*corner-.044*under+.036*chin;

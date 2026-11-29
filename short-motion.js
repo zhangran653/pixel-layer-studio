@@ -128,6 +128,8 @@ const shortMotion = (() => {
     if (right.some(m=>m in objectMarks) && !support || left.some(m=>m in objectMarks))
       throw Error('动作的接触点需要左手支撑物 '+rightText+' / '+leftText);
     const sealAt=primary==='stamp'?right.findLastIndex(m=>m in objectMarks):-1;
+    const smile = {'inspect-smile':.78, 'hide-smile':.40, 'cover-laugh-belly':.92}[id] ??
+      (attitude==='proud' || attitude==='tender' ? .48 : 0);
     return (u,actor)=>{
       const r=actor.rig, h=r.height, ground=seat==='floor' || actor.tags.includes('baby');
       const ch=ground || seat==='stool' ? studioRig.seated(r,ground) : {};
@@ -146,6 +148,7 @@ const shortMotion = (() => {
         hipOffset:[offset[0]+h*lean*.065*effort,offset[1]-h*roll*.15*effort,
           offset[2]-h*(Math.abs(lean)*.092*effort+.003*beat*beat)],blink:blink(u)});
       if (attitude==='recoil') ch.jawOpen=.40*effort;
+      if (id==='cover-laugh-belly') ch.jawOpen=.28*effort+.09*beat;
       if (!ch.hands && (ground || seat==='stool')) {
         const sitting=pose(r,ch);
         ch.hands=sitting.legs.map(l=>[l.knee[0]-.025*h,l.knee[1],l.knee[2]+.038*h]);
@@ -186,7 +189,7 @@ const shortMotion = (() => {
         const watching=held ? contact(held,[0,0,.8]) : p.arms[rightText==='rest'?1:0].hand;
         const gaze=lookAt(actor,p,watching);
         p.faceCue={gaze:gaze.map(n=>n*attend*(['inspect','read','focus','down','tender'].includes(attitude)?.75:.26)),
-          smile:attitude==='proud'||attitude==='tender'?.48*effort:0};
+          smile:smile*effort};
       }
       return entry(actor,p);
     };

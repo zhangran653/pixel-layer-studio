@@ -845,6 +845,10 @@
           ]
         },
         "restExpression": { "enum": ["calm", "curious", "warm"] },
+        "mouthRest": {
+          "enum": ["level", "bowed", "downturned", "upturned"],
+          "description": "平直、柔折、微垂、轻扬四种静止唇线。动作使用独立的微笑与张嘴通道。省略时复现原配方的口形。"
+        },
         "formMix": { "description": "从均衡脸到所选基础脸的形变强度，默认 1", "type": "number", "minimum": 0, "maximum": 1 },
         "form": { "description": "立体动画画风的美术基础脸", "enum": ["balanced", "long", "round", "angular"] },
         "style": { "enum": ["animation", "game", "manga", "natural"] },
@@ -1044,6 +1048,10 @@
     {
       "if": { "required": ["garmentFit"] },
       "then": { "properties": { "packs": { "properties": { "pine-core": { "enum": ["1.19.9", "1.19.10", "1.19.11", "1.19.12"] } } }, "clothingCut": false } }
+    },
+    {
+      "if": { "required": ["face"], "properties": { "face": { "required": ["mouthRest"] } } },
+      "then": { "properties": { "face": { "required": ["finish"], "properties": { "finish": { "enum": ["soft-pixel", "storybook", "storybook-lips"] } } } } }
     },
     {
       "if": { "properties": { "face": { "required": ["restExpression"] } }, "required": ["face"] },

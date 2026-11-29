@@ -302,7 +302,10 @@ function checkInfantChin(cast) {
     assert.equal(looks.prepare(toPlain(doc)).recipe.infantChin,'round');
     const archived = looks.randomCharacter({base:'baby',seed,finish:'soft-pixel',release:looks.release});
     assert.equal(archived.infantChin,undefined);
-    for (const key of ['shape','colors','face']) assert.deepEqual(doc[key],archived[key]);
+    for (const key of ['shape','colors']) assert.deepEqual(doc[key],archived[key]);
+    const {mouthRest,...sameFace} = doc.face;
+    assert.ok(Object.hasOwn(looks.mouthRests,mouthRest));
+    assert.deepEqual(sameFace,toPlain(archived.face));
     assert.deepEqual(toPlain({...doc.parts,hair:archived.parts.hair,hat:archived.parts.hat}),toPlain(archived.parts));
     assert.ok(['bald','crop','curly','crew'].includes(archived.parts.hair));
     assert.equal(looks.randomFace(archived,{seed}).infantChin,'round');
@@ -538,6 +541,79 @@ function checkFeatureStudy(cast) {
     cast.setFrame(clip.sample(.43,actor));
     assert.ok(cast.group.getObjectByName(actor.id+'/face').geometry.drawRange.count>0);
   }
+}
+
+function checkRestingMouths() {
+  const names = Object.keys(looks.mouthRests);
+  for (const doc of looks.templates) assert.ok(names.includes(doc.face.mouthRest),doc.id);
+  for (const base of ['adult','child','toddler','baby']) {
+    const counts = new Map(names.map(name=>[name,0]));
+    for (let seed=4000;seed<4128;seed++) {
+      const doc = looks.randomCharacter({base,seed});
+      const rest = doc.face.mouthRest;
+      counts.set(rest,counts.get(rest)+1);
+      assert.equal(looks.prepare(toPlain(doc)).recipe.face.mouthRest,rest);
+      if (seed>=4008) continue;
+      const prior = toPlain(doc);
+      delete prior.face.mouthRest;
+      const current = looks.build(doc).sockets, old = looks.build(prior).sockets;
+      const arch = sockets => (sockets.mouth.point[0]-sockets.leftMouthCorner.point[0]) / sockets.leftMouthCorner.point[1];
+      assert.ok(arch(current)>.14 && arch(current)<.45,base+' unsupported lip profile '+seed);
+      if (arch(old)>.40) assert.ok(arch(current)<arch(old)-.04,base+' projecting lips remain '+seed);
+      assert.ok(current.noseTip.point[0]>current.upperLip.point[0] && current.chinTip.point[2]<current.lowerLip.point[2]);
+      assert.equal(current.leftMouthCorner.point[2],current.rightMouthCorner.point[2]);
+      assert.deepEqual(current.leftEye,old.leftEye);
+    }
+    for (const n of counts.values()) assert.ok(n>=5,base+' lost a resting shape');
+    assert.ok(counts.get('level')+counts.get('bowed')>64 && counts.get('upturned')<32);
+    const guide = surfaces.featureBrush(base,'wash',true,'almond',base==='adult',base==='adult');
+    const pigments = {lipLine:1, upperLip:2, lowerLip:3, lipGlow:4, lipBody:5, lipCorner:6, lipPetal:7};
+    for (const mouthRest of names) {
+      const face = {mouth:'lower-full',mouthRest,finish:'soft-pixel',restExpression:'warm'};
+      const brush = (smile,jaw) => surfaces.mouthBrush(base,guide,face.mouth,styles.mouths[face.mouth],
+        1,1,surfaces.expression(base,face,{smile},jaw,'wash'),true,true);
+      const rest = brush(0,0), open = brush(0,.8), smile = brush(.9,0);
+      const lift = b => b.seam(.94)-b.seam(0);
+      if (mouthRest==='level') assert.ok(Math.abs(lift(rest))<.01);
+      if (mouthRest==='downturned') assert.ok(lift(rest)<-.018);
+      if (mouthRest==='upturned') assert.ok(lift(rest)>.018);
+      if (mouthRest==='bowed') assert.ok(rest.seam(.42)>Math.max(rest.seam(0),rest.seam(.94))+.009);
+      assert.equal(lift(rest),lift(open));
+      assert.ok(lift(smile)>lift(rest)+.07);
+      assert.ok(rest.paint(0,rest.seam(0),pigments,.02),'closed mouth disappears');
+      assert.equal(rest.paint(.99*rest.width,rest.seam(.99)+.02,pigments,.02),0);
+    }
+    const recipe = looks.randomCharacter({base,seed:4013});
+    const actor = looks.build(recipe);
+    const gesture = motion.keyframedGesture([{at:0},{at:.5,smile:1},{at:1}]);
+    assert.equal(gesture(.5,actor)[0].pose.faceCue.smile,1);
+    assert.equal(gesture(.5,actor)[0].pose.jawOpen,0);
+    assert.equal(gesture(1,actor)[0].pose.faceCue.smile,0);
+    const opening = motion.actions.get('open-mouth').sample(.48,actor)[0].pose;
+    assert.ok(opening.jawOpen>.95 && opening.faceCue.smile===0);
+    const laugh = motion.actions.get('laugh').sample(.45,actor)[0].pose;
+    assert.ok(laugh.jawOpen>0 && laugh.faceCue.smile>.8);
+    if (base==='adult') for (const id of ['inspect-smile','hide-smile','cover-laugh-belly']) {
+      const pose = motion.actions.get(id).sample(.55,actor)[0].pose;
+      assert.ok(pose.faceCue.smile>.15 && (id!=='cover-laugh-belly' || pose.jawOpen>.1),id);
+    }
+    assert.throws(()=>motion.keyframedGesture([{at:0},{at:1,smile:2}]));
+    const neutral = gesture(0,actor)[0].pose;
+    const layer = (actor,pose) => motion.figureLayers(actor,pose,actor.body.makePose(pose)).at(-1);
+    const head = layer(actor,neutral);
+    assert.notEqual(mask(head.model.colors),mask(layer(actor,opening).model.colors));
+    const drawings = names.map(mouthRest=>{
+      const a = looks.build({...recipe,face:{...recipe.face,mouthRest}});
+      return digest(layer(a,neutral).model.colors);
+    });
+    assert.equal(new Set(drawings).size,4,base+' resting designs merged in the slice renderer');
+    for (const side of [-Math.PI/2, Math.PI/2]) {
+      const small = head.body.modelAtScale(head.model,.8,side,0);
+      assert.notEqual(digest(small.colors),digest(head.model.colors),base+' lost the small profile accent');
+      assert.equal(mask(small.colors),mask(head.model.colors));
+    }
+  }
+  console.log('Resting mouths passed for the preset library, 512 seeded faces, 32 paired profiles, four neutral lines and independent smile and jaw motion');
 }
 
 function checkOrdinaryFaces(cast) {
@@ -936,6 +1012,7 @@ async function check() {
   checkFeatureStudy(cast);
   checkFigureRatios(cast);
   checkFacialActing(cast);
+  checkRestingMouths();
   checkGarmentFits(cast);
   checkInfantChin(cast);
   checkPortraitBrushes(cast);
@@ -952,7 +1029,8 @@ async function check() {
     'Four ages, 12 new drawn bases, both generations of 128 seeded recipes, archived cells, morph endpoints, blinks, dyes, grounded infant rest, sockets and Three.js meshes passed'
   );
 }
-check().catch((err) => {
+if (process.argv.includes('--mouth-rest')) checkRestingMouths();
+else check().catch((err) => {
   console.error(err);
   process.exitCode = 1;
 });

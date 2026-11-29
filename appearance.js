@@ -135,6 +135,7 @@ const PineLooks = (() => {
   };
   const ratioKeys = Object.keys(figureRatioRanges);
   const restExpressions = { calm:'安静', curious:'好奇', warm:'含笑' };
+  const mouthRests = { level:'平直放松', bowed:'唇峰柔折', downturned:'嘴角微垂', upturned:'嘴角轻扬' };
   const portraitInks = { wash:'柔彩', cel:'明暗块面', line:'勾线' };
   const faceFinishes = { original:'原有画法', 'soft-pixel':'柔和像素脸', storybook:'绘本像素 · 试作', 'storybook-lips':'绘本像素 · 分款鼻唇' };
   function generatedFaceFinish(options, source, base, pin) {
@@ -170,6 +171,7 @@ const PineLooks = (() => {
     next.face ??= {...facePresets.classic.face};
     if (finish === 'original' && pin !== release) delete next.face.finish;
     else next.face.finish = finish;
+    if (finish === 'original') delete next.face.mouthRest;
     if (pin === release && finish === 'original') delete next.infantChin;
     if (finish !== 'original') {
       delete next.portraitInk;
@@ -201,7 +203,10 @@ const PineLooks = (() => {
     baby:    { headScale:.92,   crownHeight:.80, trunkLength:1.17,  noseLipSpacing:1.04 }
   };
   function clearPortraitOptions(doc) {
-    if (doc.face) delete doc.face.finish;
+    if (doc.face) {
+      delete doc.face.finish;
+      delete doc.face.mouthRest;
+    }
     delete doc.infantChin;
     delete doc.infantNose;
     delete doc.portraitInk;
@@ -269,7 +274,9 @@ const PineLooks = (() => {
       next.infantNose = 'nursery';
       if (recipe.infantChin) next.infantChin = recipe.infantChin;
     }
-    return withFaceFinish(next,recipe.face?.finish || 'soft-pixel');
+    const result = withFaceFinish(next,recipe.face?.finish || 'soft-pixel');
+    if (recipe.face?.mouthRest) result.face.mouthRest = recipe.face.mouthRest;
+    return result;
   }
   function withoutGarmentStudy(recipe) {
     const next = structuredClone(recipe);
@@ -337,6 +344,7 @@ const PineLooks = (() => {
     const next = portraitEdition(recipe);
     next.face = { ...facePresets.classic.face, ...next.face, style:'animation' };
     delete next.face.finish;
+    delete next.face.mouthRest;
     next.portraitInk = ink;
     return next;
   }
@@ -645,6 +653,7 @@ SOFTWARE.`;
     recipe.face = { ...(recipe.face || facePresets.classic.face), style };
     if (style !== 'animation') {
       delete recipe.face.finish;
+      delete recipe.face.mouthRest;
       if (recipe.packs[core] === release || recipe.infantChin === 'round') delete recipe.infantChin;
     }
     recipe.packs[core] = figurePin(recipe);
@@ -1155,7 +1164,7 @@ SOFTWARE.`;
     let face;
     if (pin !== originalRelease) {
       const selected = raw.face === undefined ? facePresets.classic.face : raw.face;
-      fields(selected, Object.keys(features), [...Object.keys(faceDetails), 'style', 'form', 'formMix', 'restExpression', 'finish']);
+      fields(selected, Object.keys(features), [...Object.keys(faceDetails), 'style', 'form', 'formMix', 'restExpression', 'mouthRest', 'finish']);
       face = {};
       for (const [key, values] of Object.entries({ ...features, ...faceDetails })) {
         if (Object.hasOwn(faceDetails, key) && !Object.hasOwn(selected, key)) continue;
@@ -1169,6 +1178,11 @@ SOFTWARE.`;
         requireThat((pin === release || (pin === infantNoseRelease && !raw.portraitInk && selected.finish !== 'original')) &&
           (selected.style ?? 'animation') === 'animation' && typeof selected.finish === 'string' && Object.hasOwn(faceFinishes,selected.finish), '这项面部画法需要普通或分龄立体动画人物');
         face.finish = selected.finish;
+      }
+      if (selected.mouthRest !== undefined) {
+        requireThat(face.finish && face.finish !== 'original' && typeof selected.mouthRest === 'string' &&
+          Object.hasOwn(mouthRests,selected.mouthRest), '静止唇线需要柔和像素或绘本画法和有效的口形');
+        face.mouthRest = selected.mouthRest;
       }
       if (selected.restExpression !== undefined) {
         requireThat(typeof selected.restExpression === 'string' && Object.hasOwn(restExpressions, selected.restExpression), '未知的平时神情');
@@ -1930,7 +1944,7 @@ SOFTWARE.`;
     const chin = s.chinProjection || 0, lip = s.lipProjection;
     s.chinProjection = fit(chin, lip * 0.36 - (expressive ? 0.53 : 0.29), lip * 0.46 + (expressive ? 0.36 : 0.20));
   }
-  function randomFace(recipe, input) {
+  function randomFace(recipe, input, drawMouthRest = !input?.release || !!recipe.face?.mouthRest) {
     const options = generationOptions(input);
     const { random = Math.random, style = 'natural', portrait = recipe.face?.style || 'animation',
       family, previousForm = recipe.face?.form, ink = recipe.portraitInk && (!options.release || options.release === infantNoseRelease) ? 'auto' : undefined,
@@ -1952,6 +1966,7 @@ SOFTWARE.`;
     if (!pinePortraitStyles.hasStructureStudy(pin)) delete doc.anatomyParts;
     if (doc.face) {
       delete doc.face.finish;
+      delete doc.face.mouthRest;
       delete doc.face.formMix;
       if (!pinePortraitStyles.hasGameFace(pin) || portrait !== 'animation') delete doc.face.form;
     }
@@ -1993,14 +2008,22 @@ SOFTWARE.`;
       if (finish !== undefined) {
         requireThat(typeof finish === 'string' && Object.hasOwn(faceFinishes,finish),'未知面部画法');
         if (pin === release || finish !== 'original') doc.face.finish = finish;
+        let lipFraction = noseRoll % 1;
         if (finish === 'storybook-lips') {
           // The index picks a nose. Within every index the remaining fraction
           // is uniform, so lips vary without advancing the dye or wardrobe stream.
           const familyMouths = portraitCompositions[selectedFamily].mouths;
           const lipChoices = young ? familyMouths.filter(mouth => ['small','relaxed','bow','lower-full','soft-smile','classic'].includes(mouth)) : familyMouths;
           const mouths = [...new Set([nosePair.face.mouth,...lipChoices,...(young ? ['small','relaxed'] : [])])];
-          doc.face.mouth = mouths[Math.floor((noseRoll%1)*mouths.length)];
+          const lipRoll = lipFraction * mouths.length;
+          doc.face.mouth = mouths[Math.floor(lipRoll)];
+          lipFraction = lipRoll % 1;
         }
+        // The unused fraction is independent of the selected nose and lip.
+        // Leave the random stream for other facial features and clothing intact.
+        if (drawMouthRest && finish !== 'original')
+          doc.face.mouthRest = lipFraction < .42 ? 'level' : lipFraction < .69 ? 'bowed' :
+            lipFraction < .90 ? 'downturned' : 'upturned';
       }
     }
     if (composition) {
@@ -2074,7 +2097,7 @@ SOFTWARE.`;
         ? between(.66,.88,random) : between(.82, 1, random);
       if (infant && ['crescent','level-eye','monolid'].includes(doc.face.eyes)) {
         doc.shape.eyeOpening = Math.max(.16,doc.shape.eyeOpening);
-        if (doc.face.mouth === 'relaxed') doc.face.mouth = 'soft-smile';
+        if (!doc.face.mouthRest && doc.face.mouth === 'relaxed') doc.face.mouth = 'soft-smile';
       }
     }
     if (pinePortraitStyles.hasFigureRatios(pin)) {
@@ -2120,7 +2143,8 @@ SOFTWARE.`;
     if (ink && pin === infantNoseRelease) faceSource.packs = {...outfit.packs,[core]:pin};
     const doc = randomFace(faceSource,
       { random, style, portrait: portrait || source?.face?.style || 'animation', family, previousForm:source?.face?.form,
-        finish:generatedFaceFinish(options,source,profile.base,pin), release: pin, ink });
+        finish:generatedFaceFinish(options,source,profile.base,pin), release: pin, ink },
+      options.release === undefined || !!source?.face?.mouthRest);
     if (doc.portraitInk && source?.portraitInk) {
       if (source.faceSurface) doc.faceSurface = source.faceSurface;
       else delete doc.faceSurface;
@@ -2191,7 +2215,7 @@ SOFTWARE.`;
     tailoredRelease, proportionStudyRelease, structureStudyRelease, gameFaceRelease, baseFaceRelease, clothingStudyRelease, featureStudyRelease, figureRatioRelease, expressionRelease, garmentRelease, garmentFits, withGarmentStudy, withoutGarmentStudy, restExpressions, withExpressionStudy, withoutExpressionStudy,
     withFigureStudy, withGameFace, withBaseFace, withClothingStudy, withFeatureStudy, withoutFeatureStudy, withFigureRatios, withoutFigureRatios, usesClothingCut,
     infantChinRelease, chinPadRelease, infantNoseRelease, withInfantChin, withoutInfantChin, withInfantChinStyle, withInfantNose, withoutInfantNose,
-    portraitInks, withPortraitInk, withoutPortraitInk, withFaceSurface, withoutFaceSurface, faceFinishes, withFaceFinish, withFittedPortrait,
+    portraitInks, withPortraitInk, withoutPortraitInk, withFaceSurface, withoutFaceSurface, faceFinishes, withFaceFinish, withFittedPortrait, mouthRests,
     originalRelease,
     styleRelease,
     profileRelease,

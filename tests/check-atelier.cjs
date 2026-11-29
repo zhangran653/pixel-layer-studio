@@ -928,6 +928,7 @@ function checkOrdinaryFaces() {
     $('random-character').click();
     const first = recipe(), ageFinish = base => base === 'adult' ? 'storybook-lips' : 'soft-pixel';
     check(first.face.finish === ageFinish(first.base),'ordinary random button used the wrong face drawing for this age');
+    check(Object.hasOwn(PineLooks.mouthRests,first.face.mouthRest),'ordinary random missed the resting lip shape');
     $('undo-random').click();
     check(JSON.stringify(recipe()) === JSON.stringify(source),'random and undo changed the captured recipe');
     $('choose-faces').click();
@@ -945,7 +946,13 @@ function checkOrdinaryFaces() {
     check(draft.face.finish === 'soft-pixel' && prior !== $('mirror').toDataURL(),'the mirror did not repaint');
     delete draft.face.finish;
     check(JSON.stringify(draft) === JSON.stringify(source),'changing the finish moved other settings');
+    const restField = $('edit-mouth-rest');
+    check(restField && restField.options.length===5,'resting lip picker did not appear when the finish changed');
+    restField.value = 'downturned';
+    restField.dispatchEvent(new Event('change'));
+    check(recipe().face.mouthRest==='downturned','the edited mouth was lost in the handoff');
     setFinish('original');
+    check(!$('edit-mouth-rest') && !recipe().face.mouthRest,'the archived finish kept a modern rest line');
     check($('mirror').toDataURL() === prior, 'restoring the original drawing changed archived pixels');
     $('random-character').click();
     check(recipe().face.finish === 'original','ordinary reroll lost explicit finish');

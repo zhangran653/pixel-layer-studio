@@ -171,8 +171,10 @@
     original.face ??= {...looks.facePresets.classic.face};
     if (looks.portraitStyleOf(original) !== 'animation') original.face.style = 'animation';
     delete original.face.finish;
+    delete original.face.mouthRest;
     delete original.infantChin;
     const soft = {...original,face:{...original.face,finish:'soft-pixel'}};
+    if (source.face?.mouthRest) soft.face.mouthRest = source.face.mouthRest;
     if (source.base === 'baby' && source.infantChin) soft.infantChin = source.infantChin;
     return [original,soft];
   }
@@ -185,7 +187,10 @@
   }
   function wholePortraitPair(source) {
     const stable = stableFigure(source);
-    if (stable.face) delete stable.face.finish;
+    if (stable.face) {
+      delete stable.face.finish;
+      delete stable.face.mouthRest;
+    }
     delete stable.infantChin;
     // Retain authored fittings and dyes. Apply age-specific defaults when
     // bringing an older study character into the current portrait edition.

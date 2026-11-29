@@ -4,6 +4,12 @@
 
 ## 随机人脸的协调
 
+### 静止唇线与口周轮廓
+
+原画法在儿童、幼儿与婴儿的放松唇线上也抬高了嘴角。薄唇和厚唇沿同样陡的弧面绕入口角，转到四分之三面时，唇中央容易显得前突。现在先画从鼻底经唇面到下巴的纵向轮廓，再跨过两侧嘴角把唇面接入面颊。上下唇分开取色，唇中央的一小段接触阴影在缩小后仍能辨认。婴儿使用自己的圆颏曲线。[四个年龄的同配方比较](resting-mouth-profiles.webp)
+
+人物的唇厚和宽度由原有五官参数决定。新增的 `face.mouthRest` 选择一条由六个横向采样点确定的静止唇线。动作通过 `smile` 抬高嘴角、通过 `jawOpen` 转动下颌，两者可以分别驱动。这一分工参考了 FLAME 对形状、表情与下颌姿态的区分，以及 ARKit 对笑与张口的独立定义。切片曲面和像素笔触均由项目绘制。[同一人物的实机控制对照](resting-mouth-motion.webp) · [FLAME 论文](https://download.is.tue.mpg.de/flame/flame_paper.pdf) · [ARKit 表情通道](https://developer.apple.com/documentation/arkit/arfaceanchor/blendshapelocation)
+
 ### 婴儿下巴从下唇到脖子的转折
 
 普通随机先前给婴儿选「饱满小下巴」。下唇下方有了体积，颏尖却偏低，前缘接近竖直，转到底部又接近水平。现在从这张脸自己的下唇和两颊收笔，正面呈浅 U 形，侧面在颏尖下方逐层向后收。颏下用一块相近的肤色接向脖子。观察婴儿脸颊与下巴的正面关系时，参考了 Brons 等人对 3、6、9、12 月龄面部扫描的平均表面图。游戏里的轮廓仍由像素切片绘制。[论文图 3](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0217267#pone-0217267-g003)
