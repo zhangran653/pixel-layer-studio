@@ -1,4 +1,4 @@
 interface:
   display_name: "Pixel Layer Studio"
-  short_description: "Customize pixel characters and compose playable scenes"
-  default_prompt: "Use $pixel-layer-studio to cast a character, combine two actions and validate the playable scene."
+  short_description: "Turn a scene description into a playable pixel-art GIF"
+  default_prompt: "Use $pixel-layer-studio to make a looping pixel GIF of an orange-shirted tennis player hitting a forehand and a volley."

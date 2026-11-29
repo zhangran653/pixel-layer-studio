@@ -696,7 +696,7 @@
     if (pinePortraitStyles.hasPixelFace(draft.packs[looks.core]) && looks.portraitStyleOf(draft) === 'animation') {
       guide.dataset.art = 'pixel';
       const comparison = guide.querySelector('.guide-comparison');
-      comparison.href = acting ? 'studies/pixel-structure/acting-faces.webp' : ratioFit ? 'studies/pixel-structure/figure-ratios.webp' : painted ? 'studies/pixel-structure/painted-features.webp' : drawn ? 'studies/pixel-structure/drawn-faces.webp' : gameFace ? 'studies/pixel-structure/game-faces.webp' : 'pixel-face-before-after.webp';
+      comparison.href = acting ? 'studies/pixel-structure/acting-faces.webp' : ratioFit ? 'studies/pixel-structure/figure-ratios.webp' : painted ? 'studies/pixel-structure/painted-features.webp' : drawn ? 'studies/pixel-structure/drawn-faces.webp' : gameFace ? 'studies/pixel-structure/game-faces.webp' : 'studies/previews/pixel-face-before-after.webp';
       comparison.textContent = '同一角色的两版实机对照';
       if (draft.portraitInk || (draft.base === 'baby' && draft.infantNose)) {
         comparison.href = 'studies/pixel-structure/' + (draft.portraitInk ? 'portrait-mouth.webp' : 'nursery-nose.webp');

@@ -5,42 +5,8 @@ const { join, resolve } = require('node:path');
 const vm = require('node:vm');
 
 const context = vm.createContext({ structuredClone });
-const builtins = [
-  'motion',
-  'character-slices',
-  'actor',
-  'surveyor-art',
-  'family-art',
-  'vehicle-slices',
-  'world-objects', 'short-props',
-  'activity-props',
-  'studio-props',
-  'studio-rig',
-  'studio-actions',
-  'duet-clips',
-  'motion-gestures',
-  'movement-clips',
-  'sport-clips',
-  'daily-clips',
-  'social-clips',
-  'work-clips',
-  'motion-supplies', 'short-motion', 'everyday-short-clips', 'object-short-clips', 'workshop-short-clips', 'short-footwork', 'short-duets',
-  'studio-library',
-  'pixel-headwear',
-  'pixel-portrait',
-  'portrait-styles',
-  'seasonal-wardrobe', 'wardrobe-patterns', 'hair-styles', 'infant-hair',
-  'head-sections',
-  'skull-core', 'head-shape', 'game-face',
-  'short-hair',
-  'collection-wardrobe', 'everyday-styles',
-  'workshop-wear',
-  'world-wardrobe', 'character-almanac', 'character-titles', 'character-collection',
-  'figure-paint',
-  'anatomy-core', 'designer-body',
-  'appearance'
-];
-const files = builtins.map((name) => join(__dirname, name + '.js'));
+const { root, coreScripts } = require('./core-scripts.cjs');
+const files = coreScripts.map(name => join(root, name));
 let coreActions;
 for (const path of [...files, ...process.argv.slice(2).map((arg) => resolve(arg))]) {
   vm.runInContext(readFileSync(path, 'utf8'), context, { filename: path });
@@ -541,7 +507,7 @@ for (const keys of [
 }
 for (const key of Object.keys(motion.presetLabels))
   assert.ok(motion.compile(motion.presets[key]).duration > 0);
-const example = motion.compile(readFileSync(join(__dirname, 'family-score.json'), 'utf8'));
+const example = motion.compile(readFileSync(join(root, 'packs/family-score.json'), 'utf8'));
 assert.equal(example.locate(example.duration).u, 1);
 const repeated = motion.compile({
   version: 1,

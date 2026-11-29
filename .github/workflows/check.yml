@@ -11,16 +11,17 @@ jobs:
         with:
           node-version: '22'
       - run: python3 tools/pack-skill.py --check
+      - run: python3 tests/check-site-paths.py
       - name: Check the published README pages
         run: |
           python3 -m venv "$RUNNER_TEMP/readme-python"
           "$RUNNER_TEMP/readme-python/bin/pip" install markdown-it-py==4.0.0
           "$RUNNER_TEMP/readme-python/bin/python" tools/build-readmes.py --check
       - run: node tests/check-presets.cjs
-      - run: node check-motion.cjs
+      - run: node tests/check-motion.cjs
       - run: node tests/check-skirt.cjs
       - run: node tests/check-world.cjs
-      - run: node check-appearance.cjs
+      - run: node tests/check-appearance.cjs
       - run: node tests/check-atelier.cjs
       - run: node tests/check-figure-study.cjs
       - run: node tests/check-game-face.cjs
@@ -38,4 +39,5 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/turnaround-python"
           "$RUNNER_TEMP/turnaround-python/bin/pip" install numpy Pillow
           "$RUNNER_TEMP/turnaround-python/bin/python" tests/test_turnaround.py
+          "$RUNNER_TEMP/turnaround-python/bin/python" tests/test_skill_animation.py
       - run: node tests/check-turnaround-lab.cjs

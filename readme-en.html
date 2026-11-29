@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://pixel.bestranran.ren/readme-en.html">
   <link rel="alternate" hreflang="en" href="https://pixel.bestranran.ren/readme-en.html">
   <link rel="alternate" hreflang="zh-CN" href="https://pixel.bestranran.ren/readme-zh.html">
-  <link rel="stylesheet" href="readme.css">
+  <link rel="stylesheet" href="assets/styles/readme.css">
 </head>
 <body>
   <header><nav aria-label="README">
@@ -19,7 +19,7 @@
   <main><article>
 <h1>Pixel Layer Studio</h1>
 <p>Pixel Layer Studio is an open-source pixel art workshop for making characters, dressing them and putting them in motion. Turn the figure in the terracotta jacket all the way around and you can see the braid, jacket and skirt from the back. The renderer projects stacked 2D pixel slices onto a Canvas 2D surface, using depth to decide which pixels are visible at each angle. The same character can change clothes and play the same action again.</p>
-<p><img src="preset-gallery-en.webp" alt="Character gallery with a full-body view of the terracotta-jacket character and a grid of looks to filter by age, outfit and collection" /></p>
+<p><img src="assets/screenshots/preset-gallery-en.webp" alt="Character gallery with a full-body view of the terracotta-jacket character and a grid of looks to filter by age, outfit and collection" /></p>
 <h2>Start with one character</h2>
 <ol>
 <li><strong>Pick a look.</strong> The gallery has 501 editable presets across adults, children, toddlers and babies. Select “Braided halo · terracotta frog-button jacket” and choose <strong>Customize character</strong> to follow this example. <a href="https://pixel.bestranran.ren/?lang=en#view=people&amp;actor=look_silkloom_weft&amp;edit=custom">Open this character in the editor</a></li>
@@ -29,7 +29,7 @@
 <p>Randomized, customized and imported characters live only in the open page. <strong>Refreshing or closing it clears the character</strong>, including a trial in the action player or 3D preview. To keep or share a character, choose <strong>Download JSON</strong> before refreshing. Open the file with <strong>Import JSON</strong> to use it again. Links open the published presets.</p>
 <details>
 <summary>See the head and profile controls in the editor</summary>
-<p><img src="studio-head-en.webp" alt="Portrait of the same character alongside sliders for face width, head depth, facial relief and nose-to-lip distance" /></p>
+<p><img src="assets/screenshots/studio-head-en.webp" alt="Portrait of the same character alongside sliders for face width, head depth, facial relief and nose-to-lip distance" /></p>
 </details>
 <h2>Put a character in motion and explore a scene</h2>
 <table>
@@ -41,8 +41,8 @@
 </thead>
 <tbody>
 <tr>
-<td><img src="studio-book-en.webp" alt="An adult bends their knees to hand an open book to a child. Both performers and the book are listed below the preview" /></td>
-<td><img src="studio-pavilion-en.webp" alt="A child under a green-roofed pavilion, with a desk, a chair and a blossoming tree beside it" /></td>
+<td><img src="assets/screenshots/studio-book-en.webp" alt="An adult bends their knees to hand an open book to a child. Both performers and the book are listed below the preview" /></td>
+<td><img src="assets/screenshots/studio-pavilion-en.webp" alt="A child under a green-roofed pavilion, with a desk, a chair and a blossoming tree beside it" /></td>
 </tr>
 <tr>
 <td>This duet lasts 3.05 seconds. Scrub to about 1.5 seconds and turn to 270° to see the hands meet at the book. Try changing the partner. The clip provides the book for either cast. <a href="https://pixel.bestranran.ren/?lang=en#view=actions&amp;actor=look_silkloom_weft&amp;partner=look_artclub_clay&amp;action=lend-book">Play the duet</a></td>
@@ -52,14 +52,17 @@
 </table>
 <details>
 <summary>Look inside the pavilion from the same angle</summary>
-<p><img src="studio-pavilion-inside-en.webp" alt="Interior view from the same angle, showing the character on the raised floor, chair, open book and potted plant" /></p>
+<p><img src="assets/screenshots/studio-pavilion-inside-en.webp" alt="Interior view from the same angle, showing the character on the raised floor, chair, open book and potted plant" /></p>
 </details>
 <p>The library has 506 actions, each ten seconds or shorter, that you can sequence and loop. They range from typing, drinking water and cradling a baby to tennis, swimming and skiing. The world catalogue includes 93 objects you can inspect individually and ten assembled scenes. <a href="https://pixel.bestranran.ren/?lang=en#view=actions&amp;domain=sport">Browse sports</a> · <a href="https://pixel.bestranran.ren/?lang=en#view=world">Browse the world</a></p>
+<h2>Make an animation from one sentence</h2>
+<p>After installing the Skill in your Codex project, try <strong>“Use $pixel-layer-studio to make a looping pixel GIF of an orange-shirted tennis player hitting a forehand, then a volley.”</strong> The Skill chooses the cast, supplies the racket and ball, and writes a GIF and an editable cast file. The downloadable ZIP includes the library and renderer and runs offline with Node.js 22 or later. <a href="skills/pixel-layer-studio.zip">Download the Skill</a> · <a href="assets/examples/tennis.gif">Play the 4.35-second result</a> · <a href="assets/examples/tennis.cast.json">Edit this cast</a></p>
 <h2>Use it in your own project</h2>
+<p>Character models and clothing live in <code>src/characters/</code> and <code>src/wardrobe/</code>. Actions are in <code>src/motion/</code>, props and scenery in <code>src/world/</code>, and the editor and renderer in <code>src/studio/</code> and <code>src/three/</code>. The HTML entry points stay at the repository root. Screenshots used in this guide are in <code>assets/screenshots/</code>, and development comparisons are in <code>studies/</code>.</p>
 <p>From the repository root, start a static server to use the full studio and Three.js preview. You can also open <code>index.html</code> directly for the 2D studio.</p>
 <pre><code class="language-sh">python3 -m http.server 8000 --bind 127.0.0.1
 </code></pre>
-<p><a href="http://127.0.0.1:8000/?lang=en">Local studio</a> · <a href="pine-three.mjs">Three.js character adapter</a></p>
+<p><a href="http://127.0.0.1:8000/?lang=en">Local studio</a> · <a href="src/three/pine-three.mjs">Three.js character adapter</a></p>
 <p>For Docker, run <code>docker compose up --build -d</code> from the same directory and open <a href="http://127.0.0.1:8080/">localhost on port 8080</a>.</p>
 <p>The command-line tool uses the same presets as the browser. With Node.js 22 or later, these commands export both characters and the book handoff shown above, then check that the cast can play the clip.</p>
 <pre><code class="language-sh">node skills/pixel-layer-studio/scripts/presets.cjs compose --actor look_silkloom_weft --partner look_artclub_clay --actions lend-book &gt; lend-book.json
@@ -69,9 +72,9 @@ node skills/pixel-layer-studio/scripts/presets.cjs check lend-book.json
 <pre><code class="language-js">const plan = PinePresets.compose('look_silkloom_weft', ['lend-book'], undefined, 'look_artclub_clay')
 const [adult, child] = plan.sample(1.5)
 </code></pre>
-<p>The included Codex skill can find presets, derive a new look or help you add a clip. <a href="skills/pixel-layer-studio/SKILL.md">Skill guide</a> · <a href="skills/pixel-layer-studio.zip">Download the skill</a> · <a href="character-v1.schema.json">Character JSON schema</a> · <a href="cast-v1.schema.json">Cast JSON schema</a> · <a href="world-standard.md">World format (Chinese)</a></p>
+<p>The included Codex skill can find presets, derive a new look or help you add a clip. <a href="skills/pixel-layer-studio/SKILL.md">Skill guide</a> · <a href="skills/pixel-layer-studio.zip">Download the skill</a> · <a href="schemas/character-v1.schema.json">Character JSON schema</a> · <a href="schemas/cast-v1.schema.json">Cast JSON schema</a> · <a href="docs/world-standard.md">World format (Chinese)</a></p>
 <h2>License</h2>
-<p>The original code, characters, actions, world objects and skill are MIT licensed. Keep the copyright and permission notice when using or redistributing them. The bundled Three.js distribution carries its authors’ MIT notice. <a href="LICENSE">MIT license</a> · <a href="LICENSE.zh-CN.md">Chinese translation</a> · <a href="vendor/three-r187/LICENSE">Three.js license</a></p>
+<p>The original code, characters, actions, world objects and skill are MIT licensed. Keep the copyright and permission notice when using or redistributing them. Three.js and the bundled gifenc 1.0.3 encoder include their authors’ MIT notices. <a href="LICENSE">MIT license</a> · <a href="LICENSE.zh-CN.md">Chinese translation</a> · <a href="vendor/three-r187/LICENSE">Three.js license</a> · <a href="skills/pixel-layer-studio/scripts/vendor/gifenc-1.0.3/LICENSE.md">GIF encoder license</a></p>
   </article></main>
 </body>
 </html>

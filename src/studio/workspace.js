@@ -13,7 +13,7 @@
   };
   const resources = [
     ['山谷步道', 'trail.html'], ['人物切片', 'slice-study.html'], ['人体建模台', 'anatomy-study.html'], ['原画转切片实验', 'turnaround-lab.html'], ['形象规范', 'appearance-standard.html'],
-    ['动作规范', 'motion-standard.html'], ['场景规范', 'world-standard.md'], ['动作研究', 'motion-notes.html'],
+    ['动作规范', 'motion-standard.html'], ['场景规范', 'docs/world-standard.md'], ['动作研究', 'motion-notes.html'],
     ['GitHub', 'https://github.com/zhangran653/pixel-layer-studio']
   ];
   const bar = document.querySelector('[data-app-nav]');

@@ -4,45 +4,11 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { createHash, webcrypto } = require('node:crypto');
 const vm = require('node:vm');
-const read = (path) => readFileSync(join(__dirname, path), 'utf8');
+const { root, coreScripts } = require('./core-scripts.cjs');
+const read = (path) => readFileSync(join(root, path), 'utf8');
 const json = (path) => JSON.parse(read(path));
 const clone = (value) => JSON.parse(JSON.stringify(value));
-const sources = [
-  'motion',
-  'character-slices',
-  'actor',
-  'surveyor-art',
-  'family-art',
-  'vehicle-slices',
-  'world-objects', 'short-props',
-  'activity-props',
-  'studio-props',
-  'studio-rig',
-  'studio-actions',
-  'duet-clips',
-  'motion-gestures',
-  'movement-clips',
-  'sport-clips',
-  'daily-clips',
-  'social-clips',
-  'work-clips',
-  'motion-supplies', 'short-motion', 'everyday-short-clips', 'object-short-clips', 'workshop-short-clips', 'short-footwork', 'short-duets',
-  'studio-library',
-  'pixel-headwear',
-  'pixel-portrait',
-  'portrait-styles',
-  'seasonal-wardrobe', 'wardrobe-patterns', 'hair-styles', 'infant-hair',
-  'head-sections',
-  'skull-core', 'head-shape', 'game-face',
-  'short-hair',
-  'collection-wardrobe', 'everyday-styles',
-  'workshop-wear',
-  'world-wardrobe', 'character-almanac', 'character-titles', 'character-collection',
-  'figure-paint',
-  'anatomy-core', 'designer-body',
-  'appearance',
-  'appearance-store'
-];
+const sources = [...coreScripts, 'src/characters/appearance-store.js'];
 function client(disk = new Map(), quota = Infinity) {
   const localStorage = {
     get length() {
@@ -57,7 +23,7 @@ function client(disk = new Map(), quota = Infinity) {
     }
   };
   const c = vm.createContext({ localStorage, structuredClone, crypto: webcrypto });
-  for (const name of sources) vm.runInContext(read(name + '.js'), c, { filename: name + '.js' });
+  for (const name of sources) vm.runInContext(read(name), c, { filename: name });
   return {
     m: c.PineMotion,
     l: c.PineLooks,
@@ -85,7 +51,7 @@ const a = client(),
   second = json('packs/maple-child.json');
 const builtins = a.l.templates.length + 6;
 assert.equal(a.m.characters.size, builtins);
-const coreVersions = json('character-v1.schema.json').properties.packs.properties['pine-core'].enum;
+const coreVersions = json('schemas/character-v1.schema.json').properties.packs.properties['pine-core'].enum;
 assert.deepEqual(
   [...a.l.catalog.keys()],
   [...coreVersions.map((pin) => 'pine-core@' + pin), 'pine-outfitter@1.0.0']
@@ -206,7 +172,7 @@ for (const [id, stable, firstStudy] of [
   assert.throws(() => looks.randomCharacter({ base: 'other' }));
   assert.throws(() => looks.randomCharacter({ source: external, base: 'adult', locks: ['body'] }));
 }
-const shapeSchema = json('character-v1.schema.json').properties.shape.properties;
+const shapeSchema = json('schemas/character-v1.schema.json').properties.shape.properties;
 for (const [key, range] of Object.entries(a.l.figureRatioRanges)) {
   const { minimum, maximum, default: normal } = shapeSchema[key];
   assert.deepEqual([...range], [minimum,maximum,normal], key+' trial schema differs');
@@ -1050,7 +1016,7 @@ const addedHair = ['shoulder-length', 'long-waves', 'half-up', 'twin-braids', 's
   }
   assert.equal(shapes.size,ids.length); assert.equal(poses.size,ids.length);
 }
-const schemaHair = json('character-v1.schema.json').properties.parts.properties.hair.enum;
+const schemaHair = json('schemas/character-v1.schema.json').properties.parts.properties.hair.enum;
 assert.deepEqual([...Object.keys(a.l.slots.hair)].sort(), schemaHair.sort());
 for (const pin of [a.l.originalRelease, a.l.styleRelease, a.l.profileRelease, a.l.proportionRelease]) {
   const dye = { ...first, packs: { 'pine-core': pin }, colors: { ...first.colors, hair: '#795cb4' } };
@@ -1293,7 +1259,7 @@ for (const i of [2, 3]) {
   assert.ok(distance(lead.contacts.palm, partner.contacts.palm) < 0.01);
 }
 // Portable workshop outfits share the existing mannequin and clip contact points.
-const wardrobeSchema = json('character-v1.schema.json').properties;
+const wardrobeSchema = json('schemas/character-v1.schema.json').properties;
 for (const id of ['look_body_female', 'look_relay']) {
   const doc = a.l.archivedTemplates.get(id);
   const prior = { ...doc, packs: { 'pine-core': a.l.contourRelease } };

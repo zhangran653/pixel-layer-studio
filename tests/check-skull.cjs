@@ -7,8 +7,8 @@ const vm = require('node:vm');
 const read = (name) => readFileSync(resolve(__dirname, '..', name), 'utf8');
 const context = vm.createContext({ structuredClone });
 for (const [, name] of read('index.html').matchAll(/<script defer src="([^"]+\.js)"/g)) {
-  if (name === 'preset-browser.js') break;
-  if (name !== 'workspace.js') vm.runInContext(read(name), context, { filename: name });
+  if (name === 'src/studio/preset-browser.js') break;
+  if (name !== 'src/studio/workspace.js') vm.runInContext(read(name), context, { filename: name });
 }
 const looks = context.PineLooks;
 const rig = vm.runInContext('studioRig', context);

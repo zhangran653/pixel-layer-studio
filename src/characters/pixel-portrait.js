@@ -1,4 +1,4 @@
-// Indexed brushes traced from the project's original pixel-face-guide.webp.
+// Indexed brushes traced from the project's original studies/previews/pixel-face-guide.webp.
 // Columns in the eye brushes run from the tear duct to the temple.
 const pinePixelPortrait = (() => {
   const brushes = {

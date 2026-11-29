@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/three-r187/OrbitControls.js';
+import { OrbitControls } from '../../vendor/three-r187/OrbitControls.js';
 import { createPineCast } from './pine-three.mjs';
 import { buildClearing } from './three-clearing.mjs';
 

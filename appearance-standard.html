@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>形象与部件规范 v1 · 像素叠境</title>
-    <link rel="stylesheet" href="atelier.css" />
+    <link rel="stylesheet" href="assets/styles/atelier.css" />
     <style>
       article {
         max-width: 850px;
@@ -49,8 +49,8 @@
         overflow-wrap: anywhere;
       }
     </style>
-    <link rel="stylesheet" href="workspace.css">
-    <script defer src="workspace.js"></script>
+    <link rel="stylesheet" href="assets/styles/workspace.css">
+    <script defer src="src/studio/workspace.js"></script>
     </head>
   <body data-workspace="resources">
     <header data-app-nav="resources"></header>
@@ -85,7 +85,7 @@
           <a href="packs/relay-child.json">单马尾接力跑手</a> ·
           <a href="packs/workshop-surveyor-current.json">当前工坊测绘员与随身物</a> ·
           <a href="packs/male-adult.json">男性体型样本</a> ·
-          <a href="character-v1.schema.json">角色 JSON Schema</a>
+          <a href="schemas/character-v1.schema.json">角色 JSON Schema</a>
         </p>
         <table>
           <thead>
@@ -181,7 +181,7 @@
           1.3.0。外部帽包继续使用原先固定的版本。角色文件格式为 pine-character v1。
         </p>
         <p>
-          pine-core 1.6.1 对轮廓做了微调，沿用 1.6.0 的头身比、骨长和接触点。下颌和后脑下缘轻微收拢，肩线过渡到胸背，大腿、小腿、上臂和前臂各有一条沿骨骼变化的截面曲线。儿童的下颌调整幅度较小。<a href="figure-contour-preview.png">查看同一姿势的全身轮廓对照</a>
+          pine-core 1.6.1 对轮廓做了微调，沿用 1.6.0 的头身比、骨长和接触点。下颌和后脑下缘轻微收拢，肩线过渡到胸背，大腿、小腿、上臂和前臂各有一条沿骨骼变化的截面曲线。儿童的下颌调整幅度较小。<a href="studies/previews/figure-contour-preview.png">查看同一姿势的全身轮廓对照</a>
         </p>
         <p>
           12 种唇形直接画在脸面上，用唇线、嘴角和上下唇的色差区分款式。唇心位于头部局部坐标 Y = 0，水壶在这里接触脸面。旧存档按各自版本绘制。「体型」「发型」和「五官」提供新版外形试用入口，点击「保存形象」后会记录新版本。<a href="atelier.html?preset=look_body_female&amp;tab=face&amp;bearing=90">从正侧面查看唇线</a>
@@ -191,41 +191,41 @@
           成人取样自 MakeHuman 的中性 hm08 基础网格。学龄儿童和婴儿使用同一拓扑，各自等权混合该年龄的六份官方形变，再独立采样。基础网格与这些形变均采用 CC0 1.0。项目的绘制工具、原创人物与动作采用 MIT。<a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj">基础网格</a> · <a href="https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails">形变数据</a> · <a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md#c-the-license-for-the-bundled-assets">上游素材许可</a>
         </p>
         <p>
-          采样脚本对齐颏底、唇线、眼位与颅顶，分别提取 29 个高度的截面。每层记录半脸宽、后缘、颞部位置，以及从面中线到脸侧的六个前表面深度。眼睑、鼻和嘴仍可独立更换，头顶与颈部按像素骨架衔接。运行时只读截面表。「后脑深度」从耳部向后调节，单人近景使用固定镜头。<a href="short-hair-profile-preview.png">查看同镜头的上一轮工作稿与新头型</a>
+          采样脚本对齐颏底、唇线、眼位与颅顶，分别提取 29 个高度的截面。每层记录半脸宽、后缘、颞部位置，以及从面中线到脸侧的六个前表面深度。眼睑、鼻和嘴仍可独立更换，头顶与颈部按像素骨架衔接。运行时只读截面表。「后脑深度」从耳部向后调节，单人近景使用固定镜头。<a href="studies/previews/short-hair-profile-preview.png">查看同镜头的上一轮工作稿与新头型</a>
         </p>
         <p>
-          从 pine-core 1.9.2 起，下唇以下使用为像素骨架绘制的截面。每层记录上颈后缘、下颌半宽、最宽处的位置和颏部前缘，将下巴底面连续接入喉部。儿童的颏部前伸较少，底部稍宽。下颌宽度仍由 <code>shape.jaw</code> 控制。<a href="jaw-profile-preview.png">查看正面、斜前和侧面对照</a>
+          从 pine-core 1.9.2 起，下唇以下使用为像素骨架绘制的截面。每层记录上颈后缘、下颌半宽、最宽处的位置和颏部前缘，将下巴底面连续接入喉部。儿童的颏部前伸较少，底部稍宽。下颌宽度仍由 <code>shape.jaw</code> 控制。<a href="studies/previews/jaw-profile-preview.png">查看正面、斜前和侧面对照</a>
         </p>
         <p>
           1.11.0 起，采样表同时保存两个方向的单位换算。前后一单位相当于横向 1.2896 单位（成人参考）或 1.3181 单位（儿童参考）。这些数值来自所用网格的归一化坐标。像素骨架以耳部为参照调整额头、颊部和后脑。婴幼儿的调整幅度较小，下颌张合仍绕耳前下方的接点转动。
         </p>
         <p>
-          <code>shape.headDepth</code> 控制整个头部的前后径，范围为 0.8 到 1.2。<code>shape.faceRelief</code> 控制鼻根、双侧颧颊与颏部的局部起伏，范围为 0 到 1.8。两项默认值均为 1，序列化时省略。<code>shape.occiput</code> 可单独调后脑，<code>shape.chinProjection</code> 可单独调颏尖前后。这两项纵深参数从 1.11.0 起可用，存档按所锁版本复演。<a href="head-depth-preview.png">查看同一人物的正面、侧面与全身</a>
+          <code>shape.headDepth</code> 控制整个头部的前后径，范围为 0.8 到 1.2。<code>shape.faceRelief</code> 控制鼻根、双侧颧颊与颏部的局部起伏，范围为 0 到 1.8。两项默认值均为 1，序列化时省略。<code>shape.occiput</code> 可单独调后脑，<code>shape.chinProjection</code> 可单独调颏尖前后。这两项纵深参数从 1.11.0 起可用，存档按所锁版本复演。<a href="studies/previews/head-depth-preview.png">查看同一人物的正面、侧面与全身</a>
         </p>
         <p>
-          1.11.1 根据每层截面从耳部到后缘的实际距离，轻收枕部最凸的一段，并在上下两端平滑接入原来的头顶与后颈。头皮和发束共用这项按高度预先计算的修正。「后脑深度」可继续单独调节。<a href="occiput-profile-preview.png">查看裸头和短发的后缘对照</a>
+          1.11.1 根据每层截面从耳部到后缘的实际距离，轻收枕部最凸的一段，并在上下两端平滑接入原来的头顶与后颈。头皮和发束共用这项按高度预先计算的修正。「后脑深度」可继续单独调节。<a href="studies/previews/occiput-profile-preview.png">查看裸头和短发的后缘对照</a>
         </p>
         <p id="infant-head">
-          <code>base: "baby"</code> 和 <code>pine-core 1.13.0</code> 选用独立的婴儿头型。参考形变对应 MakeHuman 年龄滑杆约一岁的一端。将参考颏底记作 −1、颅顶记作 +1，婴儿眼线在 −0.130，唇线在 −0.577，耳孔在 −0.264。像素颅顶、下巴与颈部按原骨架重新衔接。眼、口、耳及下颌的动作接点随之定位。截面表在构建前生成，游戏仍按原有密度绘制像素层。<a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/modifiers/modeling_modifiers_desc.json">上游年龄定义</a> · <a href="infant-head-preview.png">正面、侧面和短发对照</a>
+          <code>base: "baby"</code> 和 <code>pine-core 1.13.0</code> 选用独立的婴儿头型。参考形变对应 MakeHuman 年龄滑杆约一岁的一端。将参考颏底记作 −1、颅顶记作 +1，婴儿眼线在 −0.130，唇线在 −0.577，耳孔在 −0.264。像素颅顶、下巴与颈部按原骨架重新衔接。眼、口、耳及下颌的动作接点随之定位。截面表在构建前生成，游戏仍按原有密度绘制像素层。<a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/modifiers/modeling_modifiers_desc.json">上游年龄定义</a> · <a href="studies/previews/infant-head-preview.png">正面、侧面和短发对照</a>
         </p>
         <p>
           婴儿和其他人物使用相同的眼、眉、鼻、嘴及染色槽，尺寸以各自头型为基准。三个婴儿五官起点可从 <code>PineLooks.infantFacePresets</code> 读取并交给 <code>PineLooks.applyFacePreset</code>。<code>randomFace</code> 与 <code>randomCharacter</code> 会按婴儿的眉眼和鼻唇间距选配，肤色独立抽取。载入旧婴儿时依照配方原先锁定的版本绘制，创作室提供「试用婴儿头型」与保存操作。<a href="atelier.html?preset=look_workshop_baby&amp;tab=face&amp;features=infant-almond&amp;bearing=35">试用杏眼小嘴</a>
         </p>
         <p>
-          <code>pine-core 1.13.1</code> 为婴儿单独采样参考网格后脑正中从颈部到头顶的轮廓。耳后各层沿这条曲线连接，耳垂随两侧头骨的宽度贴合，下颌可独立张合。头发沿相同的后缘生长，反折棉帽按婴儿头围收拢后侧帽沿。1.13.0 存档可以在「五官」中点「试用婴儿后脑曲线」，再保存选中的形象。<a href="atelier.html?preset=look_workshop_baby&amp;tab=face&amp;hat=none&amp;hair=bald&amp;bearing=90">旋转查看裸头</a> · <a href="infant-nape-preview.png">裸头、细发与戴帽对照</a>
+          <code>pine-core 1.13.1</code> 为婴儿单独采样参考网格后脑正中从颈部到头顶的轮廓。耳后各层沿这条曲线连接，耳垂随两侧头骨的宽度贴合，下颌可独立张合。头发沿相同的后缘生长，反折棉帽按婴儿头围收拢后侧帽沿。1.13.0 存档可以在「五官」中点「试用婴儿后脑曲线」，再保存选中的形象。<a href="atelier.html?preset=look_workshop_baby&amp;tab=face&amp;hat=none&amp;hair=bald&amp;bearing=90">旋转查看裸头</a> · <a href="studies/previews/infant-nape-preview.png">裸头、细发与戴帽对照</a>
         </p>
         <p>
-          <code>pine-core 1.14.0</code> 将成人、学童和幼儿的眼窝、鼻根、嘴角和颏唇沟放在同一个头部表面上。移动嘴部高度时，嘴周轮廓、上下唇接点和饮水接点一起移动。唇色与唇形仍可独立选择。新建和随机人物默认使用这次调整，1.12、1.13 系列的成人和儿童可以在「五官」中点「试用自然侧脸」并保存。婴儿使用 1.13.1 的专用头型。<a href="atelier.html?preset=look_ridge&amp;tab=face&amp;bearing=90">旋转查看侧脸</a> · <a href="natural-profile-preview.png">四个角度对照</a>
+          <code>pine-core 1.14.0</code> 将成人、学童和幼儿的眼窝、鼻根、嘴角和颏唇沟放在同一个头部表面上。移动嘴部高度时，嘴周轮廓、上下唇接点和饮水接点一起移动。唇色与唇形仍可独立选择。新建和随机人物默认使用这次调整，1.12、1.13 系列的成人和儿童可以在「五官」中点「试用自然侧脸」并保存。婴儿使用 1.13.1 的专用头型。<a href="atelier.html?preset=look_ridge&amp;tab=face&amp;bearing=90">旋转查看侧脸</a> · <a href="studies/previews/natural-profile-preview.png">四个角度对照</a>
         </p>
         <p>
-          <code>pine-core 1.15.0</code> 支持 <code>shape.lipProjection</code> 和 <code>shape.jawDefinition</code>，范围均为 −1 到 1。0 表示该年龄的自然形态，导出时省略。前者从内收到前伸移动唇部及嘴角，唇厚仍由 <code>upperLipFullness</code> 和 <code>lowerLipFullness</code> 调节。后者从柔和到清晰改变下巴至耳下的软组织厚度与明暗过渡，下颌关节和颏尖维持原位。嘴部接点跟随新表面，喝水和张口动作可直接复用。婴儿以自己的头型为基准，使用较小的变化幅度。<a href="atelier.html?preset=look_body_female&amp;tab=face&amp;hair=side-part&amp;bearing=90&amp;lipProjection=-0.30&amp;jawDefinition=0.45">试调嘴唇和下颌线</a> · <a href="lip-jaw-profile-preview.png">查看同一镜头的参数对照</a>
+          <code>pine-core 1.15.0</code> 支持 <code>shape.lipProjection</code> 和 <code>shape.jawDefinition</code>，范围均为 −1 到 1。0 表示该年龄的自然形态，导出时省略。前者从内收到前伸移动唇部及嘴角，唇厚仍由 <code>upperLipFullness</code> 和 <code>lowerLipFullness</code> 调节。后者从柔和到清晰改变下巴至耳下的软组织厚度与明暗过渡，下颌关节和颏尖维持原位。嘴部接点跟随新表面，喝水和张口动作可直接复用。婴儿以自己的头型为基准，使用较小的变化幅度。<a href="atelier.html?preset=look_body_female&amp;tab=face&amp;hair=side-part&amp;bearing=90&amp;lipProjection=-0.30&amp;jawDefinition=0.45">试调嘴唇和下颌线</a> · <a href="studies/previews/lip-jaw-profile-preview.png">查看同一镜头的参数对照</a>
         </p>
         <p>
-          用 Python 3 在项目根目录执行下面的命令即可重新生成截面表。两个参数分别指向上述固定版本的网格及其形变目录。<a href="tools/sample-head.py">采样脚本</a> · <a href="head-sections.js">生成的截面数据</a>
+          用 Python 3 在项目根目录执行下面的命令即可重新生成截面表。两个参数分别指向上述固定版本的网格及其形变目录。<a href="tools/sample-head.py">采样脚本</a> · <a href="src/characters/head-sections.js">生成的截面数据</a>
         </p>
-        <pre><code>python3 tools/sample-head.py path/to/base.obj path/to/macrodetails &gt; head-sections.js</code></pre>
+        <pre><code>python3 tools/sample-head.py path/to/base.obj path/to/macrodetails &gt; src/characters/head-sections.js</code></pre>
         <p>
-          从 pine-core 1.9.1 起，九款短发各有自己的厚度。圆寸与渐层寸头按离开发际线的距离增加发量，平头的前额略高。剪出的短发沿头顶、太阳穴与耳后叠上发束，分缝两侧可取不同长度。末端收窄并抬离皮肤，帽冠下的发束会收拢。厚度与剪影预先采样，同款发型可跨姿势和发色复用。<a href="short-hair-volume-preview.gif">查看发量与裸头的转面对照</a> · <a href="atelier.html?preset=look_body_male&amp;tab=hair&amp;hair=crop&amp;bearing=90">在创作室旋转查看</a>
+          从 pine-core 1.9.1 起，九款短发各有自己的厚度。圆寸与渐层寸头按离开发际线的距离增加发量，平头的前额略高。剪出的短发沿头顶、太阳穴与耳后叠上发束，分缝两侧可取不同长度。末端收窄并抬离皮肤，帽冠下的发束会收拢。厚度与剪影预先采样，同款发型可跨姿势和发色复用。<a href="studies/previews/short-hair-volume-preview.gif">查看发量与裸头的转面对照</a> · <a href="atelier.html?preset=look_body_male&amp;tab=hair&amp;hair=crop&amp;bearing=90">在创作室旋转查看</a>
         </p>
         <p>
           额前发束用从发根经过弯折点到发梢的曲线定义，越靠近末端越窄。每个高度与方位保存发束的外径和颜色档位，交叠处取外侧的一束，再采样为像素切片。多个人物可复用同款发型的形状，各自按 <code>colors.hair</code> 着色。戴帽时帽冠下的发量会收拢。<a href="atelier.html?preset=look_body_female&amp;tab=hair&amp;hair=shoulder-length&amp;bearing=35">旋转查看披肩长发</a>
@@ -323,13 +323,13 @@ const dressedFrame = actor.body.makePose(pose);</code></pre>
         <p><code>PineLooks.structureStudyRelease</code> 指向 1.19.2。<code>PineLooks.randomCharacter({ release: PineLooks.structureStudyRelease, base: 'child', seed: 42 })</code> 可复现同一名试作儿童。种子为 0 至 4294967295 的整数。随机设置中的「体型与人体部件」会保留基型、身体尺寸和已有的部件选择。常规新建默认使用 1.18.0。保存或分享人物时携带完整 JSON，即可保留使用的版本及部件。</p>
         <p>实拍对照使用成人男、成人女、儿童、坐姿婴儿的同配方正面、45° 和侧面。末行重放历史随机序列的第四个人物，在 64 像素全身里检验帽檐、眼睛与脸部轮廓。睁闭眼对照固定身体姿态，只改变眼睑。这个尺寸下单个采样点就可能改变眼中亮点。<a href="studies/pixel-structure/comparison.webp">打开 1.19.1 与 1.19.2 的逐角色实拍</a> · <a href="figure-study.html?subject=baseline-4&amp;bearing=270">旋转黄帽随机人物</a></p>
         <h3>1.19.0 与 1.19.1 造型试作</h3>
-        <p>卷袖衬衫、儿童套头衫和婴儿棉套装由普通部件组成，设定稿记录正面、45°、侧面和背面。设计新部件时用相同姿态、角度和像素高度比对，在 64 和 128 像素检查剪影、亮暗分组、袖口与手、下巴到颈部的轮廓。用自然待机、抬手和坐下检验肩袖与裤腿，再转一圈查看遮挡。<a href="figure-model-guide.webp">分龄美术设定稿</a> · <a href="figure-study.html">同配方实机对照</a></p>
+        <p>卷袖衬衫、儿童套头衫和婴儿棉套装由普通部件组成，设定稿记录正面、45°、侧面和背面。设计新部件时用相同姿态、角度和像素高度比对，在 64 和 128 像素检查剪影、亮暗分组、袖口与手、下巴到颈部的轮廓。用自然待机、抬手和坐下检验肩袖与裤腿，再转一圈查看遮挡。<a href="studies/previews/figure-model-guide.webp">分龄美术设定稿</a> · <a href="figure-study.html">同配方实机对照</a></p>
         <p>普通侧分与短碎发取自四向稿的发际、轮廓和发束色阶。<code>python tools/bake-model-short-hair.py</code> 用 Pillow 和 NumPy 重新生成截面数据。浏览器按头颅尺寸贴合发根，使用人物自己的发色着色；同一份体积可从任意方位查看。婴儿的卷发沿婴儿头部截面单独绘制。</p>
-        <p><code>PineLooks.tailoredRelease</code> 和 <code>PineLooks.proportionStudyRelease</code> 分别指向 1.19.0 和 1.19.1。两版的设定稿与实机效果可独立回看。<a href="figure-study-turnaround.webp">1.19.0 四向实拍</a> · <a href="figure-study-1.19.1-turnaround.webp">1.19.1 四向实拍</a></p>
+        <p><code>PineLooks.tailoredRelease</code> 和 <code>PineLooks.proportionStudyRelease</code> 分别指向 1.19.0 和 1.19.1。两版的设定稿与实机效果可独立回看。<a href="studies/previews/figure-study-turnaround.webp">1.19.0 四向实拍</a> · <a href="studies/previews/figure-study-1.19.1-turnaround.webp">1.19.1 四向实拍</a></p>
         <p>同配方模式复用同一个人观察版本差异。盲评先按种子生成一份可编辑配方，在 1.19.2 和 1.19.3 各画一次。两边共享服装、颜色与动作帧。成人、儿童、幼儿、婴儿各八对，每组随机排列左右次序。评审保存在本机，可以导出结果。<a href="figure-study.html?mode=blind">进入分龄盲评</a></p>
         <p>原画转切片是独立研究。输入多视图设定后，可从轮廓与颜色重建静态像素体积，并对留出的视角进行评估。实验的体素 JSON 和本页的 <code>pine-character</code> 配方采用各自的格式。<a href="turnaround-lab.html">原画转切片实验室</a> · <a href="studies/turnaround/README.md">研究方法与失败样本</a></p>
         <p>从 <code>pine-core 1.18.0</code> 起，共用的人物画法覆盖头发、上衣、四肢、鞋和随身配件。下图来自实时人物切片。成人看手机、孩子跳步和婴儿坐着时，都使用各自年龄的骨架。</p>
-        <img src="pixel-figure-cast.webp" alt="同一画法下，五个人物穿不同颜色的衣服，做各自的动作" width="1120" height="444" loading="lazy" style="max-width:100%;height:auto">
+        <img src="studies/previews/pixel-figure-cast.webp" alt="同一画法下，五个人物穿不同颜色的衣服，做各自的动作" width="1120" height="444" loading="lazy" style="max-width:100%;height:auto">
         <h3>部件绘制约定</h3>
         <ul>
           <li>先看轮廓。成人衣摆和裤腰有可辨认的交界，袖口、膝弯和脚踝有宽窄变化。幼儿减少硬折，婴儿的袖筒和手掌保留圆润的体积。检查正面、斜面、背面以及关节弯曲的姿势。</li>
@@ -337,27 +337,27 @@ const dressedFrame = actor.body.makePose(pose);</code></pre>
           <li>颜色从配方取。布料、裤料、鞋革、包面、饰边与发束分别从八级色阶取色，索引 4 对应该部件的染色值。手掌、手臂和小腿的明暗与脸部共享肤色来源。每个部件可以单独换色。</li>
         </ul>
         <p>下图使用阿榛的同一张脸、同一套衣服、同一个姿势和镜头。选一组进入创作室「配色」即可继续编辑。</p>
-        <img src="pixel-figure-dyes.webp" alt="阿榛的三种肤色、发色与衣物配色，轮廓和衣褶一致" width="923" height="440" loading="lazy" style="max-width:100%;height:auto">
+        <img src="studies/previews/pixel-figure-dyes.webp" alt="阿榛的三种肤色、发色与衣物配色，轮廓和衣褶一致" width="923" height="440" loading="lazy" style="max-width:100%;height:auto">
         <p><a href="atelier.html?preset=look_hazel&amp;tab=colors&amp;bearing=328&amp;dye.skin=e3b98c&amp;dye.hair=936352&amp;dye.top=984d69&amp;dye.bottom=44546c&amp;dye.shoes=8c5746">莓红</a> · <a href="atelier.html?preset=look_hazel&amp;tab=colors&amp;bearing=328&amp;dye.skin=724735&amp;dye.hair=2d2933&amp;dye.top=3c6c98&amp;dye.bottom=474963&amp;dye.shoes=a4664b">湖蓝</a> · <a href="atelier.html?preset=look_hazel&amp;tab=colors&amp;bearing=328&amp;dye.skin=b77d60&amp;dye.hair=cfb4ab&amp;dye.top=a375a5&amp;dye.bottom=3a666b&amp;dye.shoes=685256">兰紫</a></p>
-        <p>文件继续使用 <code>pine-character v1</code>。用 <code>colors.skin</code>、<code>colors.hair</code>、<code>colors.top</code> 等六位 RGB 值给已有部件染色。创作室链接接受 <code>dye.字段=六位色值</code>。锁定 1.17.0 的存档可在「穿搭」或「配色」点「试用全身像素画风」，再保存选择。<a href="pixel-figure-comparison.webp">同配方的 1.17 与 1.18 实机对照</a></p>
+        <p>文件继续使用 <code>pine-character v1</code>。用 <code>colors.skin</code>、<code>colors.hair</code>、<code>colors.top</code> 等六位 RGB 值给已有部件染色。创作室链接接受 <code>dye.字段=六位色值</code>。锁定 1.17.0 的存档可在「穿搭」或「配色」点「试用全身像素画风」，再保存选择。<a href="studies/previews/pixel-figure-comparison.webp">同配方的 1.17 与 1.18 实机对照</a></p>
         <details id="figure-art-prompt"><summary>全身造型的美术参考与生成提示词</summary>
-          <p>这张全身设计稿由内置图像生成工具参照项目的像素转面稿绘制，用于研究肩腰比例、衣料转折与配件反光。运行时的衣褶由部件坐标中的曲线生成。<a href="pixel-figure-guide.webp">全身设计稿</a> · <a href="pixel-face-guide.webp">头部转面稿</a></p>
+          <p>这张全身设计稿由内置图像生成工具参照项目的像素转面稿绘制，用于研究肩腰比例、衣料转折与配件反光。运行时的衣褶由部件坐标中的曲线生成。<a href="studies/previews/pixel-figure-guide.webp">全身设计稿</a> · <a href="studies/previews/pixel-face-guide.webp">头部转面稿</a></p>
           <blockquote lang="en">Extend the attached original pixel model sheet into a full-body costume sheet for the same cozy adventure game. Keep the infant and silver-haired adult recognizably the same characters as the attached art. Show four separate full figures in one wide horizontal lineup on the same plain pale mint ground, evenly spaced with margins and feet visible. From left to right: the small seated baby with oatmeal ribbed cap, teal folded button-neck knit, soft knee pants and booties; the warm brown-skinned silver-bun artist in a soft teal folded collar, plum cuffed trousers, tan flats, small gold hoops and a chestnut crossbody satchel; a school-age hiker with dark short hair, a moss field jacket, ocher scarf, dark shorts, trail sneakers and a small pack; a young male software developer in sea-green Oxford shirt, slate cargo trousers, running shoes, dark side-parted hair, square glasses and an ID badge. Adult silhouettes about four to five heads high, child about three and a half. One shared ground line, each actor shown at a relaxed three-quarter angle. Crisp hand-placed connected square pixel clusters, selective colored dark accents at overlaps, one warm upper-left light, muted jewel dyes, deep colored shadows, softly lit cheeks and hands, broad directional hair locks. Use large readable shapes and a few decisive grouped folds at elbow, waist and knee. Knit has broad ribbed turns, leather has a narrow caramel edge, metal one pinpoint glint. Keep the pixel density consistent across the entire figure, like a beautifully hand-drawn 100-to-140-pixel-tall character sprite enlarged with nearest neighbor. No text, logos, panels, scale markings, scenery, or cast shadows.</blockquote>
         </details>
         <h3 id="portrait-art">人物画风与候选脸</h3>
-        <p>从 <code>pine-core 1.16.0</code> 起，可选字段 <code>face.style</code> 支持 <code>game</code>（游戏立绘，1.16.0 与 1.16.1 的默认值）、<code>manga</code>（漫画）和 <code>natural</code>（自然）。画风一起控制眼睑、虹膜、眉色、鼻部明暗与下半脸轮廓。成人、学童、幼儿和婴儿分别沿用自己的骨架与五官尺寸。创作室在静止的单人五官近景提高头部采样精度。拖动捏脸滑杆时使用普通预览精度，松手即可检查精细结果。动作与场景沿用各自的精度预算。锁定 1.15.0 或更早版本的存档使用原版绘法。<a href="portrait-art-preview.png">同一角色正侧面与随机样本</a></p>
-        <p>从 <code>pine-core 1.16.2</code> 起，<code>face.style</code> 新增 <code>animation</code>（立体动画），也是这个版本未指定画风时的默认值。婴儿与成人的眼睑弧线、脸颊转折和皮肤明暗参考本项目的原创转面稿。眼型、眼距、嘴型、脸宽和各处染色分别作用于同一个头部体积，随头转动、眨眼和张口。标准精度的嘴形使用按各款唇形设计的小像素图案，贴合嘴部截面。<a href="animation-game-sizes.png">实际游戏尺寸</a> · <a href="animation-rotation.webp">两个人物的完整转面</a></p>
-        <p>在创作室的「五官」展开「动画美术参考」，点击原画上的三种视角即可转动当前草稿。链接参数 <code>reference=1</code> 可在五官页展开参考。<code>look_chestnut</code> 与 <code>look_hazel</code> 都可以通过 <code>PineLooks.templateById</code> 取出、保存和套用动作。<a href="atelier.html?preset=look_chestnut&amp;tab=face&amp;bearing=315&amp;reference=1">小栗的婴儿配方</a> · <a href="atelier.html?preset=look_hazel&amp;tab=face&amp;bearing=315&amp;reference=1">阿榛的成人配方</a> · <a href="animation-face-comparison.webp">参考与实时像素对照</a></p>
+        <p>从 <code>pine-core 1.16.0</code> 起，可选字段 <code>face.style</code> 支持 <code>game</code>（游戏立绘，1.16.0 与 1.16.1 的默认值）、<code>manga</code>（漫画）和 <code>natural</code>（自然）。画风一起控制眼睑、虹膜、眉色、鼻部明暗与下半脸轮廓。成人、学童、幼儿和婴儿分别沿用自己的骨架与五官尺寸。创作室在静止的单人五官近景提高头部采样精度。拖动捏脸滑杆时使用普通预览精度，松手即可检查精细结果。动作与场景沿用各自的精度预算。锁定 1.15.0 或更早版本的存档使用原版绘法。<a href="studies/previews/portrait-art-preview.png">同一角色正侧面与随机样本</a></p>
+        <p>从 <code>pine-core 1.16.2</code> 起，<code>face.style</code> 新增 <code>animation</code>（立体动画），也是这个版本未指定画风时的默认值。婴儿与成人的眼睑弧线、脸颊转折和皮肤明暗参考本项目的原创转面稿。眼型、眼距、嘴型、脸宽和各处染色分别作用于同一个头部体积，随头转动、眨眼和张口。标准精度的嘴形使用按各款唇形设计的小像素图案，贴合嘴部截面。<a href="studies/previews/animation-game-sizes.png">实际游戏尺寸</a> · <a href="studies/previews/animation-rotation.webp">两个人物的完整转面</a></p>
+        <p>在创作室的「五官」展开「动画美术参考」，点击原画上的三种视角即可转动当前草稿。链接参数 <code>reference=1</code> 可在五官页展开参考。<code>look_chestnut</code> 与 <code>look_hazel</code> 都可以通过 <code>PineLooks.templateById</code> 取出、保存和套用动作。<a href="atelier.html?preset=look_chestnut&amp;tab=face&amp;bearing=315&amp;reference=1">小栗的婴儿配方</a> · <a href="atelier.html?preset=look_hazel&amp;tab=face&amp;bearing=315&amp;reference=1">阿榛的成人配方</a> · <a href="studies/previews/animation-face-comparison.webp">参考与实时像素对照</a></p>
         <h4 id="pixel-ink">1.17.0 的实时像素笔触</h4>
-        <p>在 <code>pine-core 1.17.0</code> 下，<code>face.style = "animation"</code> 会使用按年龄绘制的像素笔触。开眼时虹膜随眼球表面转向侧面，眨眼时上眼睑盖住虹膜。同一片皮肤可分别接受唇色、耳廓和肤色的染色。正侧面的下唇、唇下凹口、颏尖和前颈由一条连续曲线连接，再沿两侧塑造下颌。下巴跟随耳下的下颌关节张合。婴儿另有自己的下巴比例和笑嘴。<a href="pixel-chin-profile.webp">侧面下巴的前后对照</a> · <a href="pixel-face-before-after.webp">两位人物的三个视角</a> · <a href="pixel-face-turn.webp">转动与眨眼</a></p>
-        <p>高发髻 <code>top-knot</code> 用原画三个视角的发束轮廓重建为可染色体积。运行时在选用该发型时解码，头部与发型仍可分别修改。针织帽根据帽型、反折帽边和织纹生成。修改像素稿后可用 <code>python tools/bake-pixel-headwear.py</code> 重建发髻，生成工具使用 Pillow 和 NumPy。编辑器与播放器继续使用原有的标准、精细和近景切片精度。<a href="pixel-game-sizes.png">32 与 64 像素游戏尺寸</a> · <a href="pixel-random-cast.webp">连续随机的十二张脸</a></p>
+        <p>在 <code>pine-core 1.17.0</code> 下，<code>face.style = "animation"</code> 会使用按年龄绘制的像素笔触。开眼时虹膜随眼球表面转向侧面，眨眼时上眼睑盖住虹膜。同一片皮肤可分别接受唇色、耳廓和肤色的染色。正侧面的下唇、唇下凹口、颏尖和前颈由一条连续曲线连接，再沿两侧塑造下颌。下巴跟随耳下的下颌关节张合。婴儿另有自己的下巴比例和笑嘴。<a href="studies/previews/pixel-chin-profile.webp">侧面下巴的前后对照</a> · <a href="studies/previews/pixel-face-before-after.webp">两位人物的三个视角</a> · <a href="studies/previews/pixel-face-turn.webp">转动与眨眼</a></p>
+        <p>高发髻 <code>top-knot</code> 用原画三个视角的发束轮廓重建为可染色体积。运行时在选用该发型时解码，头部与发型仍可分别修改。针织帽根据帽型、反折帽边和织纹生成。修改像素稿后可用 <code>python tools/bake-pixel-headwear.py</code> 重建发髻，生成工具使用 Pillow 和 NumPy。编辑器与播放器继续使用原有的标准、精细和近景切片精度。<a href="studies/previews/pixel-game-sizes.png">32 与 64 像素游戏尺寸</a> · <a href="studies/previews/pixel-random-cast.webp">连续随机的十二张脸</a></p>
         <p>1.16.2 配方按原版绘制。在创作室中点「试用像素笔触」后可以旋转、试动作，满意后再保存。美术参考面板会随人物版本切换。<a href="atelier.html?preset=look_hazel&amp;tab=face&amp;bearing=270&amp;reference=1">旋转阿榛的侧脸</a> · <a href="atelier.html?preset=look_chestnut&amp;tab=face&amp;bearing=315&amp;reference=1">查看小栗的婴儿五官</a></p>
         <details id="pixel-ink-prompt"><summary>原创像素转面稿与生成提示词</summary>
-          <p>六个视角由内置图像生成工具生成，用作角色的像素美术参考。页面里的角色和动作可从人物配方重新绘制。<a href="pixel-face-guide.webp">完整像素稿</a></p>
+          <p>六个视角由内置图像生成工具生成，用作角色的像素美术参考。页面里的角色和动作可从人物配方重新绘制。<a href="studies/previews/pixel-face-guide.webp">完整像素稿</a></p>
           <blockquote lang="en">Original pixel artist's model sheet for a cozy adventure game. Subject: a curious 9-month-old baby with warm medium-brown skin, tiny coffee-brown forelock tucked under an oatmeal ribbed beanie, and a young brown-skinned adult artist with smoky silver wavy hair in a loose bun and warm dark amber eyes. Both in muted teal. Produce SIX separate BUST sprites on one uniform desaturated pale mint background, a precise even three-column and two-row grid, cells with ample margin. First row same infant front view, right-facing 45-degree three-quarter, perfectly right-facing side profile. Second row same adult in same orientations. Orthographic, eye-level, same character scale within each row. Heads and hair fully inside their own cell. Restrained native 64 by 64 sprite head portrait language, enlarged nearest neighbor. A very good human pixel artist carefully places crisp connected stair-stepped pixel clusters and selective colored contours for an expressive friendly inviting face; smooth medium contrast peach/umber skin planes with bounced warm coral in the cheeks, pleasing upper eyelids, amber irises partly covered by the lid, a single small warm shine, anatomically placed ears with clear pinna and lobe, a short rounded tip of nose revealed by a tiny warm underside and one highlight, soft parted smiling mouth with two SMALL darker dimples and a warm highlighted lower lip. Baby has high forehead, very short lower face, gently full lifted cheeks, alert playful expression; adult has graceful tapered jaw, a clear chin with a curved underside, brows relaxed and distinctly separate from eyelids, quiet smile. Hair conceived as 5 to 7 visibly overlapping directional curved locks with deep warm root shadows instead of hatch lines. Beanie has a folded cuff and distinct under-brim shadow. Light upper-left across both rows. Handheld JRPG dialogue portrait craftsmanship, color relationships and expressive pixel placement; not a low-res 3D render, not voxel or blockhead, not overly pointy manga anatomy. No captions, text, borders, panels, letters, or grid lines. Landscape 3:2 sheet. All 6 faces should look like a cast the artist loves.</blockquote>
         </details>
         <p><code>PineLooks.portraitStyleOf(recipe)</code> 返回该配方实际使用的画风。<code>PineLooks.setPortraitStyle(recipe, 'manga')</code> 在当前配方上切换画风，保留所选眼、眉、鼻、唇、染色、体型和衣装。随机接口的 <code>portrait</code> 选择绘法，<code>style</code> 选择变化幅度。立体动画、游戏立绘与漫画可用六组眉眼、鼻唇和轮廓搭配，<code>family</code> 可选，名称见 <code>PineLooks.portraitFamilies</code>。生成时按所选眼睑的实际高度预留眉眼间距，并为鼻底到上唇留出空间。</p>
-        <p>从 <code>pine-core 1.16.1</code> 起，鼻梁、鼻尖和鼻底共用一条侧面曲线，鼻底至颏尖的表面随唇线高度调整。随机成人、学童和幼儿时，生成器根据鼻尖前伸量和颏尖位置选取 <code>lipProjection</code> 的范围。手动捏脸仍可调整鼻梁、唇位、颏尖和下颌线。婴儿使用独立的鼻唇比例。1.16.0 存档按原配方绘制，成人、学童和幼儿可在「五官」中试用新版侧脸并保存。<a href="random-profile-preview.png">同一配方的侧面变化、连续随机五官与整人样本</a></p>
+        <p>从 <code>pine-core 1.16.1</code> 起，鼻梁、鼻尖和鼻底共用一条侧面曲线，鼻底至颏尖的表面随唇线高度调整。随机成人、学童和幼儿时，生成器根据鼻尖前伸量和颏尖位置选取 <code>lipProjection</code> 的范围。手动捏脸仍可调整鼻梁、唇位、颏尖和下颌线。婴儿使用独立的鼻唇比例。1.16.0 存档按原配方绘制，成人、学童和幼儿可在「五官」中试用新版侧脸并保存。<a href="studies/previews/random-profile-preview.png">同一配方的侧面变化、连续随机五官与整人样本</a></p>
         <p>在「五官」点「挑一组脸」可比较四张候选脸。用「正面」「斜侧面」「正侧面」切换整组的镜头，选中一张后还能转动、试动作和继续捏脸。「撤销随机」可取回随机前的草稿。「保存形象」将画风与五官一起写入人物文件，动作工坊和世界图鉴按同一份配方绘制。<a href="atelier.html?preset=look_relay&amp;tab=face&amp;portrait=manga&amp;candidates=1&amp;bearing=270">从正侧面比较四张漫画候选脸</a></p>
         <pre><code>const source = PineLooks.templateById.get('look_relay');
 const face = PineLooks.randomFace(source, {
@@ -366,7 +366,7 @@ const face = PineLooks.randomFace(source, {
 const actor = PineLooks.build(face);</code></pre>
         <h3 id="face-morphs">独立颧颊、五官与随机生成</h3>
         <p>pine-core 1.12.0 的以下 <code>shape</code> 字段均取 −1 到 1，默认 0。颧骨的高低、宽窄与前凸分别使用 <code>cheekHeight</code>、<code>cheekWidth</code>、<code>cheekProjection</code>，下颊丰满度使用 <code>cheekFullness</code>。同一身高、肤色和颅骨前后径可以配任何一组这些参数。</p>
-        <p><code>eyeDepth</code> 调眼窝的实际深浅，<code>eyeWidth</code>、<code>eyeOpening</code>、<code>eyeTilt</code> 分别调眼裂宽度、眼睑开合和外眼角倾斜，<code>browHeight</code> 调眉眼距离。<code>noseBridge</code> 调鼻梁前伸，<code>noseWidth</code> 调鼻翼横向展开。<code>mouthWidth</code>、<code>upperLipFullness</code>、<code>lowerLipFullness</code> 可分别调唇宽和上下唇厚度。眼型、眉形、鼻型与唇型仍可分别选款。所有五官参数与肤色、年龄、性别和衣装分别存储。<a href="face-morph-preview.png">查看同一张脸的四种颧颊与随机样本</a></p>
+        <p><code>eyeDepth</code> 调眼窝的实际深浅，<code>eyeWidth</code>、<code>eyeOpening</code>、<code>eyeTilt</code> 分别调眼裂宽度、眼睑开合和外眼角倾斜，<code>browHeight</code> 调眉眼距离。<code>noseBridge</code> 调鼻梁前伸，<code>noseWidth</code> 调鼻翼横向展开。<code>mouthWidth</code>、<code>upperLipFullness</code>、<code>lowerLipFullness</code> 可分别调唇宽和上下唇厚度。眼型、眉形、鼻型与唇型仍可分别选款。所有五官参数与肤色、年龄、性别和衣装分别存储。<a href="studies/previews/face-morph-preview.png">查看同一张脸的四种颧颊与随机样本</a></p>
         <p><code>pine-core 1.18.0</code> 和 <code>1.19.12</code> 的立体动画人物可设置 <code>face.finish</code>。<code>soft-pixel</code> 使用柔和像素脸，<code>storybook</code> 使用绘本试作的虹膜、眼睑、鼻唇与脸部明暗。省略字段会采用该存档版本的原有画法。未指定画法或版本的普通新随机中，成人写入 <code>storybook-lips</code>，儿童、幼儿与婴儿写入 <code>soft-pixel</code>。从已有角色再随机时沿用其显式画法。保存整份配方可重现原有像素，单用种子重放早期普通成人柔和画法时可传入 <code>{ release: PineLooks.release, finish: 'soft-pixel' }</code>。肤色、眼色、唇色、五官尺寸与穿搭均可单独编辑。</p>
         <p><code>PineLooks.withFaceFinish(recipe, 'storybook')</code> 返回可保存的新配方。<code>PineLooks.withFittedPortrait(recipe)</code> 将所选脸与 1.19.12 的分龄体型、衣物剪裁及婴儿坐姿组合起来。绘本与柔和像素各自定义了一套笔触，显式切换 <code>portraitInk</code> 时，编辑器会切回该笔触的面部画法。创作室、动作、世界及 Three.js 读取同一份配方。<a href="figure-study.html?before=fitted-story&amp;subject=baby&amp;bearing=270&amp;action=baby-reach&amp;phase=41">同一婴儿的两种全身侧面</a></p>
         <p id="mouth-rest">在「五官 → 静止唇线」选择平直放松、唇峰柔折、嘴角微垂或轻扬，对应 <code>face.mouthRest</code> 的 <code>level</code>、<code>bowed</code>、<code>downturned</code>、<code>upturned</code>。人物库与普通新随机都会写入这一项。它与唇宽、上下唇厚度、唇色及平时神情可以分别设置。口周切片将唇面延伸至两侧嘴角，婴儿沿用短而圆的下巴。旧配方省略这一项时会复现原来的绘法。<a href="studies/pixel-structure/resting-mouth-profiles.webp">四个年龄的实机前后对照</a> · <a href="studies/pixel-structure/resting-mouth-motion.webp">同一人物的四种口形与动作</a></p>
@@ -375,7 +375,7 @@ const actor = PineLooks.build(face);</code></pre>
         <p>普通随机生成的立体动画婴儿在配方顶层保存 <code>infantChin:'round'</code>。可用 <code>PineLooks.withInfantChinStyle(recipe,'round')</code> 让已有婴儿试用同一条颏下弧线。选择 <code>'full'</code> 可切回饱满小下巴。1.18.0 的柔和或绘本脸和 1.19.12 的分龄脸都支持这项设置。再次随机五官会沿用手选造型，载入旧配方会还原当时的下巴。<a href="studies/pixel-structure/infant-rounded-jaw.webp">同配方的四向轮廓</a></p>
         <p><code>PineLooks.applyFacePreset(recipe, preset)</code> 在指定配方上套用眼、眉、鼻、唇及其连续参数，颧颊、肤色和发型沿用当前选择。<code>PineLooks.randomCharacter()</code> 返回带新 ID 的草稿。<code>PineLooks.randomFace(recipe)</code> 返回同一 ID 的副本，保留穿搭、肤色、发色和妆饰。新人物的 ID 单独生成。<a href="atelier.html?tab=face&amp;random=1">试用随机人物</a></p>
         <p>两个随机接口都接受 <code>style</code>。「自然协调」<code>natural</code> 从配好的眉眼、鼻唇、颧颊出发小幅变化。「特征鲜明」<code>expressive</code> 的变化更大，整人生成时也会采用染发色。两档都会给眉眼和鼻唇留出间距，根据颧颊与脸型控制轮廓，肤色独立抽取。衣装、鞋帽、配饰和衣物配色取自一套现有穿搭。手工捏脸可以使用各滑杆的完整范围。</p>
-        <p>随机生成会分别取颧骨高度与下颊饱满度，并通过绘制人物时使用的横截面宽度，估算嘴角外侧已有的体积。脸型与下颌在这里越宽，可以再叠加的丰满度越小。已有 1.12.0 人物可在「颧骨与脸颊」点「收顺面颊」。调用 <code>PineLooks.cheekAdjustment(recipe)</code> 可取得同一组局部修改，通过 <code>Object.assign(recipe.shape, changes)</code> 应用。有需要时只调整下颊丰满度及偏低颧骨的前凸程度。<a href="cheek-contour-preview.png">查看同一随机人物的正面和斜侧面</a></p>
+        <p>随机生成会分别取颧骨高度与下颊饱满度，并通过绘制人物时使用的横截面宽度，估算嘴角外侧已有的体积。脸型与下颌在这里越宽，可以再叠加的丰满度越小。已有 1.12.0 人物可在「颧骨与脸颊」点「收顺面颊」。调用 <code>PineLooks.cheekAdjustment(recipe)</code> 可取得同一组局部修改，通过 <code>Object.assign(recipe.shape, changes)</code> 应用。有需要时只调整下颊丰满度及偏低颧骨的前凸程度。<a href="studies/previews/cheek-contour-preview.png">查看同一随机人物的正面和斜侧面</a></p>
         <p>整人生成时可以提供当前配方 <code>source</code> 和要保留的 <code>locks</code>。<code>body</code> 保留年龄体型、性别、身高、肩宽和四肢长度，自 1.19.2 起还保留人体部件选择。<code>skin</code> 保留肤色，<code>hair</code> 保留发型与发色，<code>wear</code> 保留穿搭、配饰及其颜色和素材包。复现实验时在选项中提供 <code>random</code>，或在最后一个参数直接传入返回 [0, 1) 数值的函数。</p>
         <pre><code>const look = PineLooks.randomCharacter();
 const next = PineLooks.randomCharacter({ source: look, locks: ['skin', 'wear'] });
@@ -419,7 +419,7 @@ PineWardrobe.save(portrait);</code></pre>
           </li>
         </ol>
         <p>
-          <a href="part-pack-v1.schema.json">帽饰 JSON Schema</a> ·
+          <a href="schemas/part-pack-v1.schema.json">帽饰 JSON Schema</a> ·
           <a href="packs/creek-hats.json">两款帽子的完整原稿</a>
         </p>
         <h2 id="wardrobe">工坊穿搭与随身物</h2>
@@ -444,7 +444,7 @@ PineWardrobe.save(portrait);</code></pre>
           卸下随身物时省略对应的部位字段，其染色可以保留。上衣、下装与鞋沿用必填字段，背带裤的胸兜和背带由下装绘制。
           运行时可从 <code>PineLooks.slots</code> 和 <code>PineLooks.wearables</code> 读取合法款式，用
           <code>PineLooks.applyOutfit(recipe, PineLooks.workshopOutfits.surveyor)</code> 修改草稿，再调用 <code>PineLooks.prepare</code> 或 <code>PineLooks.build</code>。
-          <a href="packs/workshop-surveyor.json">1.7.0 测绘员示例</a> · <a href="character-v1.schema.json">字段与取值</a>
+          <a href="packs/workshop-surveyor.json">1.7.0 测绘员示例</a> · <a href="schemas/character-v1.schema.json">字段与取值</a>
         </p>
         <h2 id="collection">基础部件 1.8.0 的外观目录</h2>
         <p>
@@ -473,8 +473,8 @@ PineWardrobe.save(portrait);</code></pre>
           v1。运行时检查动作人数、角色标签和引用版本；Schema 可用于编辑器或 CI 的结构检查。
         </p>
         <p>
-          <a href="cast-v1.schema.json">编排包 Schema</a> ·
-          <a href="score-v1.schema.json">动作编排 Schema</a> ·
+          <a href="schemas/cast-v1.schema.json">编排包 Schema</a> ·
+          <a href="schemas/score-v1.schema.json">动作编排 Schema</a> ·
           <a href="packs/after-school.json">可导入的双人编排</a> ·
           <a href="motion-standard.html">增加动作、骨架与接触点</a>
         </p>
@@ -497,14 +497,14 @@ const slices = actor.body.makePose(pose);</code></pre>
           在 Three.js 场景中，用 PineWardrobe.readScoreFile(bundle) 注册编排包中的演员并取得 plan，再将 plan
           传给 createPineCast 返回的 setTime。可用 Node 执行下面的检查。
         </p>
-        <pre><code>node check-motion.cjs
-node check-appearance.cjs
+        <pre><code>node tests/check-motion.cjs
+node tests/check-appearance.cjs
 node tests/check-atelier.cjs</code></pre>
         <h2>可编辑的颌颈与身份</h2>
-        <p>从 pine-core 1.10.0 起，成人、学童、幼儿和婴儿均可从配方创建。<code>identity.era</code> 可取 modern、historic、fantasy 或 scifi，<code>identity.role</code> 为至多 48 个字符的身份说明。本库还支持单值 <code>identity.field</code>、单值 <code>identity.series</code> 和非空、去重的 <code>identity.settings</code> 场景数组。所有身份字段均可省略，允许值见<a href="character-v1.schema.json">角色 JSON Schema</a>。</p>
+        <p>从 pine-core 1.10.0 起，成人、学童、幼儿和婴儿均可从配方创建。<code>identity.era</code> 可取 modern、historic、fantasy 或 scifi，<code>identity.role</code> 为至多 48 个字符的身份说明。本库还支持单值 <code>identity.field</code>、单值 <code>identity.series</code> 和非空、去重的 <code>identity.settings</code> 场景数组。所有身份字段均可省略，允许值见<a href="schemas/character-v1.schema.json">角色 JSON Schema</a>。</p>
         <p>在 <code>shape</code> 中，chinHeight 调颏尖高低，chinProjection 调前伸，chinRoundness 调圆钝度。jawPosition 和 jawAngle 调下颌后角的前后和高低，jawNeck 调前颈接点。范围均为 −1 到 1，正值分别表示升高、前伸、更圆、靠前、升高和靠前。默认值 0 在导出时省略。原有 jaw 仍控制宽度。四组形状起点见 <code>PineLooks.jawPresets</code>。</p>
-        <p>新版使用独立的领口与头部支点，领口跟随躯干，上颈连接移动的头部。身体接触点和面部按各自的骨架坐标采样。头部支点沿用 hm08 网格和六份儿童形变的坐标映射，使用 head____head 的八个参考顶点，对颈部表面的衔接则按像素身材重新拟合。<a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel">MakeHuman 默认骨架</a> · <a href="jaw-controls-preview.png">同镜头对照</a> · <a href="jaw-pivot-preview.gif">颅底、前颈和领口的运动</a></p>
-        <p>1.10.1 将耳前的下颌关节与颅底点头支点分开。张口轴的前后和高低取自 MakeHuman 的 <code>jaw____head</code>（顶点 14590–14597），下颌角取自同一网格的顶点 7691。左右端点按人物头宽拟合。开口在这条横轴上旋转，大幅张口再加入少量前下滑动。旋转和滑动幅度为像素人物的动画参数。<a href="https://www.nidcr.nih.gov/health-info/tmd">NIDCR 关于耳前双侧关节的说明</a> · <a href="jaw-hinge-preview.gif">两视角张口动图</a></p>
+        <p>新版使用独立的领口与头部支点，领口跟随躯干，上颈连接移动的头部。身体接触点和面部按各自的骨架坐标采样。头部支点沿用 hm08 网格和六份儿童形变的坐标映射，使用 head____head 的八个参考顶点，对颈部表面的衔接则按像素身材重新拟合。<a href="https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel">MakeHuman 默认骨架</a> · <a href="studies/previews/jaw-controls-preview.png">同镜头对照</a> · <a href="studies/previews/jaw-pivot-preview.gif">颅底、前颈和领口的运动</a></p>
+        <p>1.10.1 将耳前的下颌关节与颅底点头支点分开。张口轴的前后和高低取自 MakeHuman 的 <code>jaw____head</code>（顶点 14590–14597），下颌角取自同一网格的顶点 7691。左右端点按人物头宽拟合。开口在这条横轴上旋转，大幅张口再加入少量前下滑动。旋转和滑动幅度为像素人物的动画参数。<a href="https://www.nidcr.nih.gov/health-info/tmd">NIDCR 关于耳前双侧关节的说明</a> · <a href="studies/previews/jaw-hinge-preview.gif">两视角张口动图</a></p>
         <p>下颌上的接触点包括 <code>leftJawJoint</code>、<code>rightJawJoint</code>、<code>leftJawAngle</code>、<code>rightJawAngle</code>、<code>chinTip</code> 和 <code>lowerLip</code>。<code>upperLip</code> 随头骨，<code>collar</code> 随躯干。带 <code>mandible</code> 标签的人物可共用「自然张合嘴」，姿势通道为 <code>jawOpen</code>。1.10.0 及更早的存档按所锁版本复演。</p>
         <h2>许可与来源</h2>
         <p>

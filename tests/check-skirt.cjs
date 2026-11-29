@@ -6,13 +6,13 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const context = vm.createContext({ structuredClone });
 for (const [,file] of read('index.html').matchAll(/<script defer src="([^"]+)"/g)) {
-  if (file === 'preset-browser.js') break;
+  if (file === 'src/studio/preset-browser.js') break;
   vm.runInContext(read(file),context,{ filename:file });
 }
 const { PineLooks:looks, PineMotion:motion } = context;
 const season = vm.runInContext('pineSeasonalWardrobe',context);
 const sample = structuredClone(looks.templateById.get('look_museumcrew_educator'));
-const schema = JSON.parse(read('character-v1.schema.json'));
+const schema = JSON.parse(read('schemas/character-v1.schema.json'));
 assert.deepEqual(schema.properties.skirtEase.enum,Object.keys(looks.skirtEaseModes));
 assert.equal(schema.properties.skirtEase.default,'fixed');
 assert.ok(!('skirtEase' in looks.prepare(sample).recipe));

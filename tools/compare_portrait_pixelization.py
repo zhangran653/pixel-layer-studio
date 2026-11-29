@@ -1,7 +1,7 @@
 """Rebuild the 2D, 16-colour portrait study. Dependencies: Pillow and NumPy.
 
 Run from any directory: python tools/compare_portrait_pixelization.py
-The source is the smooth, three-view infant portrait in animation-turnaround.webp.
+The source is the smooth, three-view infant portrait in studies/previews/animation-turnaround.webp.
 Each output uses its own photographed/rendered view, including 45 degrees. Only
 the front and profile contribute samples to the learned palette. Eye and mouth
 landmarks and the alternate 16-slot material palette are hand-authored below.
@@ -109,7 +109,7 @@ def pixelize(rgb, palette, eyes, protect):
 
 
 def render_sheet(font_file, output):
-    with Image.open(ROOT / 'animation-turnaround.webp') as sheet:
+    with Image.open(ROOT / 'studies/previews/animation-turnaround.webp') as sheet:
         views = [np.array(sheet.crop((i*512, 0, (i+1)*512, 444)).convert('RGB')) for i in range(3)]
     learned = shared_palette(views)
     panel = (208, 180)  # Integer 4x nearest-neighbour enlargement of each 52x45 output.

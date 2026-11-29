@@ -43,7 +43,7 @@ def cutout(rgb):
 
 if __name__ == "__main__":
     cv2.setNumThreads(1)
-    source = np.asarray(Image.open(ROOT / "animation-turnaround.webp").convert("RGB"))
+    source = np.asarray(Image.open(ROOT / "studies/previews/animation-turnaround.webp").convert("RGB"))
     sheet = np.zeros(source.shape[:2], dtype="uint8")
     for name in ["smooth-baby", "smooth-adult"]:
         manifest = json.loads((STUDIES / (name + ".json")).read_text())

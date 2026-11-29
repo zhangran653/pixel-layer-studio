@@ -9,10 +9,10 @@ const root = path.join(__dirname, '..'),
   read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const context = vm.createContext({ structuredClone, crypto: webcrypto });
 for (const [, source] of read('index.html').matchAll(/<script defer src="([^"]+)"/g)) {
-  if (source === 'preset-browser.js') break;
+  if (source === 'src/studio/preset-browser.js') break;
   vm.runInContext(read(source), context, { filename: source });
 }
-vm.runInContext(read('appearance-store.js'),context,{filename:'appearance-store.js'});
+vm.runInContext(read('src/characters/appearance-store.js'),context,{filename:'src/characters/appearance-store.js'});
 const { PineWorld: world, PineMotion: motion, PineLooks: looks, PineWardrobe: store } = context;
 const activity = vm.runInContext('activityMotion', context),
   clone = (v) => JSON.parse(JSON.stringify(v));
@@ -284,7 +284,7 @@ for (const [id, rgba] of Object.entries({
   assert.equal(hash(model.colors), rgba);
   assert.equal(model.colors.length, body.nx * body.ny * 28);
 }
-const shapeDefs = JSON.parse(read('character-v1.schema.json')).properties.shape.properties;
+const shapeDefs = JSON.parse(read('schemas/character-v1.schema.json')).properties.shape.properties;
 assert.ok(looks.library.newIds.size >= 83);
 assert.equal(looks.templateById.size, looks.archivedTemplates.size + looks.library.newIds.size);
 for (const id of [...looks.archivedTemplates.keys(),...looks.library.newIds]) assert.ok(looks.templateById.has(id),id);
@@ -413,7 +413,7 @@ for (const doc of looks.templates) {
 }
 assert.ok(faces.size >= 61, 'the authored collection lost a distinct set of facial features');
 assert.deepEqual(Object.keys(looks.library.series).sort(),
-  JSON.parse(read('character-v1.schema.json')).properties.identity.properties.series.enum.sort());
+  JSON.parse(read('schemas/character-v1.schema.json')).properties.identity.properties.series.enum.sort());
 for (const group of Object.keys(looks.library.series)) {
   const members=looks.templates.filter(d=>d.identity.series===group);
   assert.ok(members.length>=3,group);
@@ -1261,7 +1261,7 @@ assert.ok(world.geometry('test-cushion').model.colors.some(Boolean));
 }
 async function three() {
   const T = await import('../vendor/three-r187/three.module.js'),
-    { createPineCast } = await import('../pine-three.mjs');
+    { createPineCast } = await import('../src/three/pine-three.mjs');
   // The adapter can receive a world registry from the host just like its motion registry.
   const cast = createPineCast(T, motion, { world }),
     plan = motion.compile(motion.presets.office);

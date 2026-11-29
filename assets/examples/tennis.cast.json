@@ -1,0 +1,113 @@
+{
+  "format": "pine-cast",
+  "version": 1,
+  "score": {
+    "version": 1,
+    "scene": [],
+    "loop": true,
+    "steps": [
+      {
+        "action": "tennis-forehand",
+        "actors": [
+          "look_court_club"
+        ],
+        "seconds": 2.45,
+        "repeat": 1
+      },
+      {
+        "action": "tennis-volley",
+        "actors": [
+          "look_court_club"
+        ],
+        "seconds": 1.9,
+        "repeat": 1
+      }
+    ]
+  },
+  "characters": [
+    {
+      "format": "pine-character",
+      "version": 1,
+      "id": "look_court_club",
+      "label": "橘红运动衫与白球鞋",
+      "base": "child",
+      "identity": {
+        "era": "modern",
+        "role": "田径少年",
+        "field": "learning",
+        "series": "sports",
+        "settings": [
+          "town",
+          "wild"
+        ]
+      },
+      "gender": "unspecified",
+      "packs": {
+        "pine-core": "1.19.12"
+      },
+      "bodyFinish": "painted",
+      "anatomyParts": {
+        "torso": "balanced",
+        "arms": "slender",
+        "legs": "strong"
+      },
+      "shape": {
+        "height": 1.045,
+        "shoulders": 0.975,
+        "arms": 1,
+        "legs": 1.09,
+        "faceWidth": 0.97,
+        "eyeSpacing": 1.035,
+        "jaw": 0.965,
+        "mouthHeight": 0,
+        "headDepth": 1.02,
+        "faceRelief": 0.96,
+        "headScale": 1.06,
+        "crownHeight": 0.94,
+        "trunkLength": 1.08,
+        "noseLipSpacing": 1.23,
+        "chinHeight": 0.05,
+        "chinRoundness": 0.28,
+        "cheekHeight": -0.15,
+        "eyeOpening": 0.1,
+        "lipProjection": -0.18,
+        "jawDefinition": -0.05
+      },
+      "parts": {
+        "hair": "space-buns",
+        "top": "rugby",
+        "bottom": "track-shorts",
+        "shoes": "runners",
+        "neck": "none",
+        "hairAccessory": "clips",
+        "hat": "none"
+      },
+      "face": {
+        "eyes": "level-eye",
+        "brows": "fine",
+        "nose": "upturned",
+        "mouth": "bow",
+        "outline": "heart",
+        "complexion": "sunspots",
+        "finish": "soft-pixel",
+        "mouthRest": "downturned",
+        "restExpression": "warm",
+        "form": "long",
+        "formMix": 0.87,
+        "style": "animation"
+      },
+      "colors": {
+        "skin": "#a7694b",
+        "hair": "#302935",
+        "eyes": "#40302a",
+        "top": "#c75f41",
+        "bottom": "#354b56",
+        "shoes": "#eae3ce",
+        "accent": "#dda650",
+        "bag": "#697484",
+        "hairAccessory": "#f1be73"
+      },
+      "baseNotice": "MIT License\n\nCopyright (c) 2026 zhangran653 and contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+    }
+  ]
+}

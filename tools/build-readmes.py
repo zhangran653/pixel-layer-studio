@@ -44,7 +44,7 @@ def render(language):
   <title>{title} · README</title>
   <link rel="canonical" href="{ORIGIN}/readme-{language}.html">
   {alternate_links}
-  <link rel="stylesheet" href="readme.css">
+  <link rel="stylesheet" href="assets/styles/readme.css">
 </head>
 <body>
   <header><nav aria-label="README">

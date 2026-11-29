@@ -1,6 +1,6 @@
-"""Rebuild head-sections.js offline from hm08 and six CC0 targets per younger age.
+"""Rebuild src/characters/head-sections.js offline from hm08 and six CC0 targets per younger age.
 
-Usage: python3 tools/sample-head.py path/to/base.obj path/to/macrodetails > head-sections.js
+Usage: python3 tools/sample-head.py path/to/base.obj path/to/macrodetails > src/characters/head-sections.js
 Upstream revision a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
 """
 

@@ -1,6 +1,6 @@
 {
   "format": "pine.turnaround/1",
-  "source": "../../animation-turnaround.webp",
+  "source": "../previews/animation-turnaround.webp",
   "alphaMask": "portrait-alpha.png",
   "height": 96,
   "views": [

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const read = (name) => readFileSync(resolve(__dirname, '..', name), 'utf8');
 const context = vm.createContext({ structuredClone });
 for (const [, file] of read('figure-study.html').matchAll(/<script defer src="([^"]+)"/g)) {
-  if (!['workspace.js', 'figure-study.js'].includes(file))
+  if (!['src/studio/workspace.js', 'src/studies/figure-study.js'].includes(file))
     vm.runInContext(read(file), context, { filename: file });
 }
 const looks = context.PineLooks,
@@ -888,7 +888,7 @@ function checkPortraitBrushes(cast) {
 }
 
 async function check() {
-  const cast = (await import('../pine-three.mjs')).createPineCast(
+  const cast = (await import('../src/three/pine-three.mjs')).createPineCast(
     await import('../vendor/three-r187/three.module.js'),
     motion,
     { detail: 'figure' }

@@ -8,8 +8,8 @@ const vm = require('node:vm');
 const read = file => readFileSync(resolve(__dirname, '..', file), 'utf8');
 const context = vm.createContext({structuredClone});
 for (const [,file] of read('figure-study.html').matchAll(/<script defer src="([^"]+\.js)"/g)) {
-  if (file === 'studio-stage.js') break;
-  if (file !== 'workspace.js') vm.runInContext(read(file), context, {filename:file});
+  if (file === 'src/studio/studio-stage.js') break;
+  if (file !== 'src/studio/workspace.js') vm.runInContext(read(file), context, {filename:file});
 }
 const looks = context.PineLooks, motion = context.PineMotion;
 const examples = vm.runInContext('pineFigureModels', context);

@@ -4,7 +4,7 @@
     people:['人物图鉴','挑一位人物，自定义穿搭或随机生成新形象，再试试能演哪些动作。','人物'],
     actions:['动作图鉴','选动作、换演员，同一段表演可以由不同人物出演。','动作'],
     world:['世界图鉴','环视预设场景，查看建筑内部和场景物件。','世界'],
-    skills:['创作 Skills','用同一套预设和像素切片，为自己的项目继续创作。','Skills']
+    skills:['创作 Skills','用一句话描述场景，生成可以播放和再编辑的像素动画。','Skills']
   };
   const I=LayerLocale, t=I.text, named=I.name, cat=I.category, drafts=LayerDrafts;
   const layerCharacterStudio=createLayerCharacterStudio();
@@ -12,7 +12,7 @@
     people:['Characters','Choose a character, change their look, or roll a new one and try an action.','Characters'],
     actions:['Actions','Pick a movement and try it with different performers.','Actions'],
     world:['World','Explore scenes, step inside buildings and inspect the objects that bring them to life.','World'],
-    skills:['Creator Skills','Compose and extend pixel assets in your own projects.','Skills']
+    skills:['Creator Skills','Describe a scene to make a pixel animation you can play and edit.','Skills']
   };
   const compactLabels={'全部':'All','全部年龄':'All ages','全部分类':'All categories','穿搭与系列筛选':'Clothing & collection filters',
     '大类':'Category','细类':'Group','人数':'Performers','单人':'Solo','双人':'Pair','场景':'Scenes','物件':'Objects','时代':'Era','类别':'Type',

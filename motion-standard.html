@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#14231f">
   <title>人物与动作接入规范 v1 · 像素叠境</title>
-  <link rel="stylesheet" href="trail.css">
+  <link rel="stylesheet" href="assets/styles/trail.css">
   <style>
     .spec { max-width:990px; }
     .spec .mast { flex-wrap:wrap; }
@@ -20,8 +20,8 @@
     .spec li { color:#d5dfd1; margin:.4em 0; }
     .spec .resource-links { display:flex; flex-wrap:wrap; gap:7px 23px; }
   </style>
-    <link rel="stylesheet" href="workspace.css">
-    <script defer src="workspace.js"></script>
+    <link rel="stylesheet" href="assets/styles/workspace.css">
+    <script defer src="src/studio/workspace.js"></script>
 </head>
 <body data-workspace="resources">
     <header data-app-nav="resources"></header>
@@ -39,7 +39,7 @@
           <tr><td><code>toddler</code></td><td>28</td><td>学步幼儿。可走、跑、跳、爬，也能与儿童或大人击掌。</td></tr>
           <tr><td><code>baby</code></td><td>22</td><td>小宝宝。可坐、爬、挥手、拍手，或作为搭档被抱起。</td></tr>
         </tbody></table>
-        <p>将扩展脚本放在 <code>studio-library.js</code> 之后、<code>studio.js</code> 之前加载。人物和动作各自使用唯一的 ID，首字母为小写英文，其后可含小写字母、数字、下划线和短横线。下面的例子用现有儿童画法换一件紫色外套，注册后即可参加跑步和击掌。</p>
+        <p>将扩展脚本放在 <code>src/motion/studio-library.js</code> 之后、<code>src/studio/studio.js</code> 之前加载。人物和动作各自使用唯一的 ID，首字母为小写英文，其后可含小写字母、数字、下划线和短横线。下面的例子用现有儿童画法换一件紫色外套，注册后即可参加跑步和击掌。</p>
 <pre><code>const violetCoat = {
   ...familyArt.child,
   materials: { ...familyArt.child.materials,
@@ -50,7 +50,7 @@ PineMotion.registerCharacter({
   rig: 'child', art: violetCoat, density: 2, tags: ['child']
 });</code></pre>
         <p>自绘外观提供 <code>materials</code> 和 <code>paint(pose, brush, ink)</code>。色值使用六位 RGB 十六进制字符串。<code>brush.frame(pose.head)</code> 或 <code>brush.frame(pose.torso)</code> 让后续像素跟随头或躯干。绘制四肢前调用 <code>brush.frame(null)</code>，沿已求解的关节使用 <code>brush.link</code>。<code>brush.blob</code> 可画圆形部件，<code>brush.stamp</code> 可逐点采样衣纹。密度 2 表示每个轴每单位采两格。</p>
-        <p>已有体型可直接填写名称。新增体型时传入参数对象，包含正数 <code>height, ankle, thigh, shin, upperArm, forearm, palm</code> 和三维坐标 <code>pelvis, hip, shoulder, neck, mouth</code>。髋、肩坐标中的 y 填左右对称距离。可用 <code>box: [宽x, 宽y, 高z]</code> 为大幅下蹲、伸手和道具预留采样空间。<a href="studio-rig.js">四种体型的完整参数</a> · <a href="family-art.js">四个人物的外观画法</a></p>
+        <p>已有体型可直接填写名称。新增体型时传入参数对象，包含正数 <code>height, ankle, thigh, shin, upperArm, forearm, palm</code> 和三维坐标 <code>pelvis, hip, shoulder, neck, mouth</code>。髋、肩坐标中的 y 填左右对称距离。可用 <code>box: [宽x, 宽y, 高z]</code> 为大幅下蹲、伸手和道具预留采样空间。<a href="src/motion/studio-rig.js">四种体型的完整参数</a> · <a href="src/characters/family-art.js">四个人物的外观画法</a></p>
       </section>
       <section id="actions">
         <h2>编写一个动作</h2>
@@ -74,7 +74,7 @@ PineMotion.registerCharacter({
           <tr><td><code>pose</code></td><td>torso、head 是按行存储的 3 × 4 刚体矩阵。legs 提供 hip、knee，feet 提供 ankle。arms 提供 shoulder、elbow、wrist、hand。blink 从 0（睁眼）到 1（闭眼）。</td></tr>
           <tr><td><code>pose.props</code></td><td>数组中的每项含 kind、frame 和 scale。内置道具包括 phone、laptop、stool、book、pen、camera、parcel、guitar 等。frame 把道具局部坐标变换到人物空间，scale 统一调整大小。水瓶沿用 pose.bottle 的 base、lip、held。</td></tr>
         </tbody></table>
-        <p>让设备和人物对准时，可先用 <code>rig.point(frame, 接触点)</code> 算出目标，再交给手臂求解。手机的玻璃面在道具 x = 0 处，笔记本的键盘面在 z = 0 附近。<a href="studio-actions.js">跑跳、手机和键盘动作</a> · <a href="studio-props.js">设备与坐凳的像素绘制</a></p>
+        <p>让设备和人物对准时，可先用 <code>rig.point(frame, 接触点)</code> 算出目标，再交给手臂求解。手机的玻璃面在道具 x = 0 处，笔记本的键盘面在 z = 0 附近。<a href="src/motion/studio-actions.js">跑跳、手机和键盘动作</a> · <a href="src/world/studio-props.js">设备与坐凳的像素绘制</a></p>
       </section>
       <section id="gestures">
         <h2>用关键帧编写可复用的手势</h2>
@@ -88,16 +88,16 @@ PineMotion.registerAction({
     { at: 0 }, { at: 0.32, ...greet }, { at: 0.65, ...greet }, { at: 1 }
   ])
 });</code></pre>
-        <p><code>right / left</code> 从各自肩关节起算，三个数依次指向前、向身体外侧、向上，单位为这只手臂的可达长度。<code>head / body</code> 依次为偏航、俯仰、侧倾的弧度。<code>shift</code> 以身高为单位移动骨盆，<code>blink</code> 从 0（睁眼）到 1（闭眼）。<code>jawOpen</code> 从 0（闭口）到 1（最大张口）。使用 <code>roles: [['mandible']]</code> 可筛选具有可动下颌的人物。每一帧省略的通道取自然姿势。<a href="motion-gestures.js">手势定义与实例</a></p>
-        <p id="gaze">1.19.8 的立体动画人物会读取 <code>pose.faceCue</code>。其中 <code>gaze: [横向, 高低]</code> 的两个数都在 −1 至 1 之间，正值朝人物自身的左方、上方。<code>smile</code> 为加在平时神情上的笑意，范围 0 至 1。关键帧手势可直接写 <code>{ at: 0.5, smile: 0.8, jawOpen: 0, gaze: [0.6, 0.1] }</code>。<code>smile</code> 提升嘴角，<code>jawOpen</code> 绕下颌支点张嘴，两个通道各取 0 至 1，归零后回到人物自己的静止口形。道具动作可用 <code>PineMotion.rig.lookAt(actor, pose, target)</code> 从双眼中点计算视线，目标点使用人物局部坐标。双人动作先用 <code>rig.local(root, worldPoint)</code> 把目标换到观察者坐标，再调用 <code>lookAt</code>。<a href="social-clips.js">查看追看摇铃的实现</a> · <a href="studies/pixel-structure/rattle-gaze.webp">观看双人动作</a></p>
-        <p>带物品的动作可在 <code>pose.props</code> 中放入带 <code>kind / frame / scale</code> 的物品。先在道具坐标系声明握点、笔尖或壶嘴，再把它们换算到人物坐标。写字时，一手托住本子，另一手的笔尖沿纸页移动。浇花时，水流从壶嘴落到花土。<a href="daily-clips.js">人和道具的接触</a> · <a href="activity-props.js">物品画法</a></p>
+        <p><code>right / left</code> 从各自肩关节起算，三个数依次指向前、向身体外侧、向上，单位为这只手臂的可达长度。<code>head / body</code> 依次为偏航、俯仰、侧倾的弧度。<code>shift</code> 以身高为单位移动骨盆，<code>blink</code> 从 0（睁眼）到 1（闭眼）。<code>jawOpen</code> 从 0（闭口）到 1（最大张口）。使用 <code>roles: [['mandible']]</code> 可筛选具有可动下颌的人物。每一帧省略的通道取自然姿势。<a href="src/motion/motion-gestures.js">手势定义与实例</a></p>
+        <p id="gaze">1.19.8 的立体动画人物会读取 <code>pose.faceCue</code>。其中 <code>gaze: [横向, 高低]</code> 的两个数都在 −1 至 1 之间，正值朝人物自身的左方、上方。<code>smile</code> 为加在平时神情上的笑意，范围 0 至 1。关键帧手势可直接写 <code>{ at: 0.5, smile: 0.8, jawOpen: 0, gaze: [0.6, 0.1] }</code>。<code>smile</code> 提升嘴角，<code>jawOpen</code> 绕下颌支点张嘴，两个通道各取 0 至 1，归零后回到人物自己的静止口形。道具动作可用 <code>PineMotion.rig.lookAt(actor, pose, target)</code> 从双眼中点计算视线，目标点使用人物局部坐标。双人动作先用 <code>rig.local(root, worldPoint)</code> 把目标换到观察者坐标，再调用 <code>lookAt</code>。<a href="src/motion/social-clips.js">查看追看摇铃的实现</a> · <a href="studies/pixel-structure/rattle-gaze.webp">观看双人动作</a></p>
+        <p>带物品的动作可在 <code>pose.props</code> 中放入带 <code>kind / frame / scale</code> 的物品。先在道具坐标系声明握点、笔尖或壶嘴，再把它们换算到人物坐标。写字时，一手托住本子，另一手的笔尖沿纸页移动。浇花时，水流从壶嘴落到花土。<a href="src/motion/daily-clips.js">人和道具的接触</a> · <a href="src/world/activity-props.js">物品画法</a></p>
       </section>
       <section id="contact">
         <h2>让两个人碰到同一点</h2>
         <p><code>roles</code> 有几个槽位，就按顺序传入几个人。每个槽位列出允许的标签，命中任意一个即可。击掌的两个槽位都接受 adult、child 或 toddler。托抱和躲猫猫使用 <code>[['adult'], ['baby']]</code>，任一成人形象都能扮演照护者。旧编排中的 <code>mother</code> 仍会选中原来的那位演员。</p>
         <p>每个人物都有命名接触点 <code>mouth</code>、<code>rightEye</code>、<code>leftEye</code>、<code>seat</code>（臀侧）和 <code>upperBack</code>（上背）。换服装或体型后如果锚点有偏移，可在注册人物时传入 <code>sockets: { upperBack: { frame: 'torso', point: [-1.95, -1.18, 11.65] } }</code>。point 是相对于静止人物原点的坐标，frame 可选 head 或 torso，带下颌骨架的人物还支持 jaw。<code>PineMotion.rig.socket(actor, pose, 'upperBack')</code> 会给出当前姿势下的人物局部坐标。</p>
         <p>两个人物共享一个 u。击掌先选一个双方都能触到的场景坐标，再把它分别换算为两人的局部手掌目标。递接包裹时由一人绘制包裹，易手前后使用相同的场景坐标。牵手迈步时双方同步换脚。抱起时，宝宝臀侧和上背的接触点随躯干升降，妈妈的两只手分别追踪它们。可从每位演出者的 <code>contacts</code> 读取已求解的场景坐标检查间距。渲染器先把两人投到共同的像素切片，再根据相机角度绘制手臂、衣服和脸的遮挡。</p>
-        <p>可用 <code>PineMotion.castFor(clip, actor, preferredPartner)</code> 按角色顺序获得匹配的一对演员。<code>PineMotion.findActions(actor, { domain, group, query, duration, people, ending, eitherRole: true })</code> 可以按两个角色位置查找动作。传入 <code>null</code> 作为人物可浏览全库。时长值为 <code>brief</code>、<code>short</code>、<code>medium</code>、<code>long</code>，分界为 2、3、5 秒。人数可选 <code>solo</code> 或 <code>pair</code>，收尾可选 <code>return</code> 或 <code>transition</code>。新增互动可在正侧面核对接触，再转到背面查看交错的手臂。想让相邻两段衔接平滑，可以为它们绘制相同的收尾和起始姿势。<a href="duet-clips.js">击掌、托抱和躲猫猫的实现</a></p>
+        <p>可用 <code>PineMotion.castFor(clip, actor, preferredPartner)</code> 按角色顺序获得匹配的一对演员。<code>PineMotion.findActions(actor, { domain, group, query, duration, people, ending, eitherRole: true })</code> 可以按两个角色位置查找动作。传入 <code>null</code> 作为人物可浏览全库。时长值为 <code>brief</code>、<code>short</code>、<code>medium</code>、<code>long</code>，分界为 2、3、5 秒。人数可选 <code>solo</code> 或 <code>pair</code>，收尾可选 <code>return</code> 或 <code>transition</code>。新增互动可在正侧面核对接触，再转到背面查看交错的手臂。想让相邻两段衔接平滑，可以为它们绘制相同的收尾和起始姿势。<a href="src/motion/duet-clips.js">击掌、托抱和躲猫猫的实现</a></p>
       </section>
       <section id="supplies">
         <h2>从库里准备演员和道具</h2>
@@ -107,8 +107,8 @@ const plan = PineMotion.compile({ version: 1, steps: [ready.step] });
 const people = plan.sample(1.2);
 const scenery = plan.scenery(1.2);</code></pre>
         <p>编写动作时用 <code>items: ['stamp', 'clipboard']</code> 声明由采样器跟手绘制的物品，数量按同时使用的最大件数填写。双方递同一本书只声明一次，两人各持一把扇子就填两次。<code>seatSlots: [0]</code> 声明成人或儿童使用折叠凳，坐在地面的宝宝会省去该凳。上述 ID 来自 <code>PineWorld.items</code>。</p>
-        <p><code>fixtures: [{kind:'puddle', x:7.75, y:0}]</code> 让工坊、场景和 Three.js 自动放入静止布景。横向距离随人物身高缩放，<code>z</code> 使用场景高度单位，<code>heading</code> 使用弧度。传入 <code>scene</code> 和可选的 <code>actorPlacement</code> 时，<code>prepareAction</code> 会在同一层级匹配最近的同类主设施，绑定结果记入 <code>step.target</code>。可自行更换目标下标。<a href="world-standard.md">场景实例规范</a></p>
-        <p><code>wear: [{slot:'glasses', fallback:'round'}]</code> 按角色槽位声明穿搭。沿用已有眼镜，空槽从人物库借用圆框眼镜。可选 <code>accept</code> 数组限定相容的款式。自定义渲染入口可用 <code>PineMotion.performer(actor, entry.pose)</code> 取得这一帧的穿搭，用该人物的 body 绘制。角色原配方随编排导出，借用品在重放时解析。<a href="motion-supplies.js">依赖与接触位置</a> · <a href="short-props.js">共享物件</a></p>
+        <p><code>fixtures: [{kind:'puddle', x:7.75, y:0}]</code> 让工坊、场景和 Three.js 自动放入静止布景。横向距离随人物身高缩放，<code>z</code> 使用场景高度单位，<code>heading</code> 使用弧度。传入 <code>scene</code> 和可选的 <code>actorPlacement</code> 时，<code>prepareAction</code> 会在同一层级匹配最近的同类主设施，绑定结果记入 <code>step.target</code>。可自行更换目标下标。<a href="docs/world-standard.md">场景实例规范</a></p>
+        <p><code>wear: [{slot:'glasses', fallback:'round'}]</code> 按角色槽位声明穿搭。沿用已有眼镜，空槽从人物库借用圆框眼镜。可选 <code>accept</code> 数组限定相容的款式。自定义渲染入口可用 <code>PineMotion.performer(actor, entry.pose)</code> 取得这一帧的穿搭，用该人物的 body 绘制。角色原配方随编排导出，借用品在重放时解析。<a href="src/motion/motion-supplies.js">依赖与接触位置</a> · <a href="src/world/short-props.js">共享物件</a></p>
       </section>
       <section id="score">
         <h2>编排、循环与交换文件</h2>
@@ -132,16 +132,16 @@ plan.locate(1.7);         // 第 0 段，第 1 次重复（从 0 开始计数）
 plan.sample(0.85);        // 第一次跳跃的一帧
 plan.sample(plan.duration); // 最后一段的终点姿势</code></pre>
         <p><code>compile</code> 接受对象或 JSON 字符串，验证字段、角色人数和标签，给出段落起点 <code>starts</code>、总时长 <code>duration</code> 和采样器。<code>sample</code> 将越界时间限制在首尾。自定义播放器在 loop 为 true 且总时长大于零时，对播放秒数按总时长取余。结构校验使用下方的 JSON Schema，人物和动作 ID 由当前注册表校验。</p>
-        <p class="resource-links"><a href="family-score.json" download>下载八段家庭编排</a><a href="score-v1.schema.json">编排 JSON Schema</a><a href="studio-library.js">注册与播放接口</a><a href="studio.html?demo=play">试播放学活动</a></p>
+        <p class="resource-links"><a href="packs/family-score.json" download>下载八段家庭编排</a><a href="schemas/score-v1.schema.json">编排 JSON Schema</a><a href="src/motion/studio-library.js">注册与播放接口</a><a href="studio.html?demo=play">试播放学活动</a></p>
         <h3>检查新角色和新动作</h3>
-        <p>从项目目录运行 <code>node check-motion.cjs</code> 可检查所有已注册搭配的关节、采样复现和重复边界，也可核对握手、托抱、递物与握持道具的接触位置。把自己的扩展脚本路径加在命令末尾，它也会参加检查。然后在工坊中从正面、侧面和背面查看衣物与道具的遮挡。<a href="check-motion.cjs">接入检查脚本</a></p>
+        <p>从项目目录运行 <code>node tests/check-motion.cjs</code> 可检查所有已注册搭配的关节、采样复现和重复边界，也可核对握手、托抱、递物与握持道具的接触位置。把自己的扩展脚本路径加在命令末尾，它也会参加检查。然后在工坊中从正面、侧面和背面查看衣物与道具的遮挡。<a href="tests/check-motion.cjs">接入检查脚本</a></p>
       </section>
       <section id="three">
         <h2>把人物放进 Three.js 场景</h2>
         <p>在动作工坊中点「三维预览」，可以把正在试演的单段或整份编排放到溪边木平台上。点「从栏杆侧看」，在同一个姿势下开关「显示栏杆」，能看清哪一条栏杆挡住了腿。拖动镜头可以绕到人物身后，也可以从高处看。<a href="three.html">打开溪畔观景台</a></p>
-        <p>在自己的项目里先加载动作库。示例页面从 <code>motion.js</code> 到 <code>studio-library.js</code> 的脚本按示例页面的加载顺序构成 <code>PineMotion</code>，可继续加载自定义人物和动作。将宿主项目使用的 Three.js 传入适配器，得到可添加到场景、可移动和旋转的 <code>THREE.Group</code>。以下代码假定宿主已有 <code>scene</code>、<code>camera</code> 和 <code>renderer</code>。</p>
+        <p>在自己的项目里先加载动作库。示例页面从 <code>src/motion/motion.js</code> 到 <code>src/motion/studio-library.js</code> 的脚本按示例页面的加载顺序构成 <code>PineMotion</code>，可继续加载自定义人物和动作。将宿主项目使用的 Three.js 传入适配器，得到可添加到场景、可移动和旋转的 <code>THREE.Group</code>。以下代码假定宿主已有 <code>scene</code>、<code>camera</code> 和 <code>renderer</code>。</p>
 <pre><code>import * as THREE from 'three';
-import { createPineCast } from './pine-three.mjs';
+import { createPineCast } from './src/three/pine-three.mjs';
 
 const cast = createPineCast(THREE, PineMotion, { detail: 'figure' });
 scene.add(cast.group);
@@ -160,9 +160,9 @@ renderer.setAnimationLoop(renderFrame);
         <p><code>cast.setTime(plan, 秒数)</code> 读取编排，同一动作采样帧可以从任意镜头重复渲染。上例循环播放「放学活动」。播放一般编排时，在 <code>plan.score.loop</code> 为 true 且总时长大于零时取余，一次性播放则传入经过的秒数。已有逐帧姿势也可以直接传给 <code>cast.setFrame(entries)</code>。</p>
         <p>适配器从每层有颜色的格子提取外露表面，并把同一平面相邻的同色格合并。标准精度下每位演员使用一个带顶点颜色的 <code>THREE.Mesh</code>，帽子、手指、手机和键盘一起参与深度测试与光照。人物使用场景灯光。在宿主中打开 <code>renderer.shadowMap.enabled</code>，让光源 <code>castShadow</code>、地面 <code>receiveShadow</code>，人物就能向地面投影。原身体坐标 (x, y, z) 映射为 Three.js 的 (x, z, −y)。默认每身体单位为 0.034 米，成人参考身高为 1.70 米。</p>
         <p>观景台从第一帧使用 <code>detail: 'figure'</code>，头脸与衣物分别加密，缩远镜头或转动时都能继续使用这套切片。宿主可调用 <code>cast.setDetail('figure')</code>、<code>cast.setDetail('face')</code> 或 <code>cast.setDetail('standard')</code> 切换全身精细、头脸精细和标准精度。省略配置时默认使用标准精度，已有的 <code>faceDetail: true</code> 和 <code>setFaceDetail(true)</code> 仍可开启头脸精细。</p>
-        <p>可传入 <code>{ metersPerUnit: 0.034, sampleRate: 20 }</code> 调整比例和每秒姿势采样次数。镜头可按屏幕刷新率更新。人物的姿势和表面由 CPU 生成，实际场景若需要许多同时活动的角色，应按目标设备测试数量。示例自带 Three.js r187，通过本地 HTTP 服务打开即可。<a href="pine-three.mjs">人物适配器</a> · <a href="three-demo.mjs">示例场景代码</a> · <a href="https://threejs.org/docs/pages/BufferGeometry.html">Three.js 的 BufferGeometry</a></p>
+        <p>可传入 <code>{ metersPerUnit: 0.034, sampleRate: 20 }</code> 调整比例和每秒姿势采样次数。镜头可按屏幕刷新率更新。人物的姿势和表面由 CPU 生成，实际场景若需要许多同时活动的角色，应按目标设备测试数量。示例自带 Three.js r187，通过本地 HTTP 服务打开即可。<a href="src/three/pine-three.mjs">人物适配器</a> · <a href="src/three/three-demo.mjs">示例场景代码</a> · <a href="https://threejs.org/docs/pages/BufferGeometry.html">Three.js 的 BufferGeometry</a></p>
       </section>
     </article>
-  <section class="studio-panel"><h2>可绑定的场景物件</h2><p>一个编排可以带有 scene 数组。段落中的 target 指向同一数组里的桌子或台灯。演员会跟随该实例的位置和朝向，播放时保留手部接触与道具状态。可用的形象均来自公开配方，抱起轻摇接受成人与婴儿标签。<a href="world-standard.md">场景规范与代码示例</a> · <a href="index.html">世界图鉴</a></p></section></main>
+  <section class="studio-panel"><h2>可绑定的场景物件</h2><p>一个编排可以带有 scene 数组。段落中的 target 指向同一数组里的桌子或台灯。演员会跟随该实例的位置和朝向，播放时保留手部接触与道具状态。可用的形象均来自公开配方，抱起轻摇接受成人与婴儿标签。<a href="docs/world-standard.md">场景规范与代码示例</a> · <a href="index.html">世界图鉴</a></p></section></main>
 </body>
 </html>

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172620">
   <title>人物动作方案 · 像素叠境</title>
-  <link rel="stylesheet" href="trail.css">
-    <link rel="stylesheet" href="workspace.css">
-    <script defer src="workspace.js"></script>
+  <link rel="stylesheet" href="assets/styles/trail.css">
+    <link rel="stylesheet" href="assets/styles/workspace.css">
+    <script defer src="src/studio/workspace.js"></script>
 </head>
 <body data-workspace="resources">
     <header data-app-nav="resources"></header>
@@ -17,7 +17,7 @@
       <p class="intro">红帽徒步者和山野测绘员可以共用一次迈步、一次挥手或一次喝水。动作给出关节位置，两个人物分别把自己的鞋、衣袖、脸和装备画进水平切片。镜头转到侧面时，程序把同一批像素按行或列重排，再用 Canvas 2D 从远到近叠画。</p>
       <h2 id="characters">新人物怎样套用已有动作</h2>
       <p>动作工坊已把体型、像素外观和动作分别注册。学龄儿童和学步幼儿可以使用同一段跑跳，妈妈与宝宝的互动则声明两个角色和各自要达到的接触点。<a href="studio.html">打开动作工坊</a> · <a href="motion-standard.html">阅读人物与动作接入规范 v1</a></p>
-      <img class="cast-comparison" src="characters.png" width="780" height="260" alt="红帽徒步者与山野测绘员在相同姿势下的正面、背面和坐着喝水的样子">
+      <img class="cast-comparison" src="studies/previews/characters.png" width="780" height="260" alt="红帽徒步者与山野测绘员在相同姿势下的正面、背面和坐着喝水的样子">
       <dl class="methods">
         <div><dt>对齐身体坐标</dt><dd>以脚底为高度零点，x 轴朝前、y 轴朝人物左手、z 轴向上。两个人物共用同一副成人骨架，髋、膝、踝和肩、肘、腕按同样的顺序连接。把裤腿、衣袖沿对应的关节画出，鞋跟随脚踝，帽子和头发跟随头部。</dd></div>
         <div><dt>对齐接触点</dt><dd>走路由承重脚的落点决定，坐下由座面高度决定。喝水还用到头部的嘴边位置和背包上的瓶扣。当前约定的嘴边坐标为 (5.6, −0.45, 37.6)，水瓶收起时的瓶口在躯干坐标 (−4.85, −6.65, 26.8)。如果新人物的四肢比例或嘴巴位置相差较大，应先校准骨长、接触点和握姿。</dd></div>

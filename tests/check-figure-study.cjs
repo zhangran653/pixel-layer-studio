@@ -940,7 +940,7 @@ try {
   const setup = join(dir, 'draft-fixture.js');
   writeFileSync(setup, '(' + loadDraft.toString() + ')(' + readFileSync(join(root,'packs/creek-hats.json'),'utf8') + ');');
   const page = readFileSync(join(root, 'figure-study.html'), 'utf8')
-    .replace('<script defer src="figure-study.js">', '<script defer src="' + pathToFileURL(setup).href + '"></script><script defer src="figure-study.js">')
+    .replace('<script defer src="src/studies/figure-study.js">', '<script defer src="' + pathToFileURL(setup).href + '"></script><script defer src="src/studies/figure-study.js">')
     .replace('<head>', '<head><base href="' + pathToFileURL(root+sep).href + '"><script>localStorage.setItem("pine.figureStudy.1.18.0-1.19.0.v1",JSON.stringify({salt:77,votes:{"adult/0":"b"}}))</script>')
     .replace('</body>', '<output id="qa"></output><script>window.addEventListener("load",()=>(' +
       (measureCut ? measureClothingPixels : measureForms ? measureFacePixels : check).toString() + ')(' + JSON.stringify(bench) + '));</script></body>');
