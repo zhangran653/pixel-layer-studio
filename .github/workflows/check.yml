@@ -11,6 +11,11 @@ jobs:
         with:
           node-version: '22'
       - run: python3 tools/pack-skill.py --check
+      - name: Check the published README pages
+        run: |
+          python3 -m venv "$RUNNER_TEMP/readme-python"
+          "$RUNNER_TEMP/readme-python/bin/pip" install markdown-it-py==4.0.0
+          "$RUNNER_TEMP/readme-python/bin/python" tools/build-readmes.py --check
       - run: node tests/check-presets.cjs
       - run: node check-motion.cjs
       - run: node tests/check-skirt.cjs

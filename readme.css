@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  color: #243c37;
+  background: #f8f7f0;
+  font: 1rem/1.65 "DM Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #233f35; color: #fffaf0; }
+nav, main { width: min(100% - 2rem, 54rem); margin-inline: auto; }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.25rem; padding-block: .55rem; font-size: .95rem; }
+nav a { color: inherit; padding-block: .35rem; text-decoration: none; }
+nav a:hover, nav a:focus-visible { text-decoration: underline; }
+nav .studio { margin-right: auto; font-weight: 650; }
+.languages { display: flex; gap: .8rem; align-items: center; }
+.languages [aria-current] { color: #ffdb98; text-decoration: underline; text-underline-offset: .35rem; }
+main { padding-block: clamp(1.5rem, 4vw, 3.4rem) 4rem; }
+h1, h2 { line-height: 1.22; text-wrap: balance; }
+h1 { margin: 0; font-size: clamp(2.1rem, 5.5vw, 3.75rem); letter-spacing: -.035em; }
+h2 { margin: 2.4rem 0 .85rem; padding-top: 1.3rem; border-top: 1px solid #cbd3c6; font-size: clamp(1.3rem, 3.6vw, 2rem); }
+article > p:first-of-type { font-size: 1.1rem; }
+p, ol { margin: .85rem 0; }
+ol { padding-left: 1.55em; }
+li + li { margin-top: .6rem; }
+a { color: #215e50; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid #ba742e; outline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 6px; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; background: #fffef9; }
+td, th { padding: clamp(.45rem, 1.5vw, .9rem); border: 1px solid #d5d8c9; overflow-wrap: anywhere; }
+th { text-align: start; background: #e9eee4; }
+td { vertical-align: top; }
+details { margin-block: 1rem; padding: .65rem .9rem; border: 1px solid #d5d8c9; border-radius: 6px; background: #fffef9; }
+summary { cursor: pointer; color: #245747; font-weight: 650; }
+code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .9em; }
+pre { padding: 1rem; overflow-x: auto; border-radius: 6px; background: #e9eee6; line-height: 1.5; }
+@media (max-width: 32rem) { nav { gap: .2rem .7rem; } td { font-size: .92rem; } }

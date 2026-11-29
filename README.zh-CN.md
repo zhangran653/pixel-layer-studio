@@ -1,6 +1,10 @@
 # 像素叠境
 
-[在线创作室](https://pixel.bestranran.ren/?lang=zh) · [English](README.md)
+[English](README.md) · **简体中文**
+
+[中文 README 在线阅读](https://pixel.bestranran.ren/readme-zh.html) · [English README online](https://pixel.bestranran.ren/readme-en.html) · [进入创作室](https://pixel.bestranran.ren/?lang=zh)
+
+<!-- readme-body -->
 
 像素叠境（Pixel Layer Studio）是一个可以捏人、换装、排动作的开源像素画工作室。转动下图中穿盘扣衫的人物，可以从正面一直看到背面。人物由一层层二维像素切片构成。转动时，程序把切片投影到 Canvas 2D 画布上，按深度画出彼此的遮挡。换一套衣服，同一个人仍然可以出演原来的动作。
 

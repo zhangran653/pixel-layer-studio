@@ -1,6 +1,10 @@
 # Pixel Layer Studio
 
-[Open the studio](https://pixel.bestranran.ren/?lang=en) · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)
+
+[English README online](https://pixel.bestranran.ren/readme-en.html) · [中文 README 在线阅读](https://pixel.bestranran.ren/readme-zh.html) · [Open the studio](https://pixel.bestranran.ren/?lang=en)
+
+<!-- readme-body -->
 
 Pixel Layer Studio is an open-source pixel art workshop for making characters, dressing them and putting them in motion. Turn the figure in the terracotta jacket all the way around and you can see the braid, jacket and skirt from the back. The renderer projects stacked 2D pixel slices onto a Canvas 2D surface, using depth to decide which pixels are visible at each angle. The same character can change clothes and play the same action again.
 

@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- Generated from README.zh-CN.md by tools/build-readmes.py -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>像素叠境 · README</title>
+  <link rel="canonical" href="https://pixel.bestranran.ren/readme-zh.html">
+  <link rel="alternate" hreflang="en" href="https://pixel.bestranran.ren/readme-en.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://pixel.bestranran.ren/readme-zh.html">
+  <link rel="stylesheet" href="readme.css">
+</head>
+<body>
+  <header><nav aria-label="README">
+    <a class="studio" href="index.html?lang=zh">← 返回创作室</a>
+    <span class="languages"><a href="readme-en.html" lang="en" hreflang="en">English</a> <a href="readme-zh.html" lang="zh-CN" hreflang="zh-CN" aria-current="page">简体中文</a></span>
+    <a href="https://github.com/zhangran653/pixel-layer-studio/blob/main/README.zh-CN.md">GitHub ↗</a>
+  </nav></header>
+  <main><article>
+<h1>像素叠境</h1>
+<p>像素叠境（Pixel Layer Studio）是一个可以捏人、换装、排动作的开源像素画工作室。转动下图中穿盘扣衫的人物，可以从正面一直看到背面。人物由一层层二维像素切片构成。转动时，程序把切片投影到 Canvas 2D 画布上，按深度画出彼此的遮挡。换一套衣服，同一个人仍然可以出演原来的动作。</p>
+<p><img src="preset-gallery-preview.webp" alt="人物图鉴中的盘扣衫人物，旁边是按年龄、穿搭和系列筛选的形象卡片" /></p>
+<h2>从一个人物开始</h2>
+<ol>
+<li><strong>选形象。</strong> 图鉴有 501 个可编辑预设，涵盖成人、儿童、幼儿和婴儿。选中「环绕冠辫与赭红盘扣对襟衫」，点「自定义人物」，就可以跟着下面的例子试。<a href="https://pixel.bestranran.ren/?lang=zh#view=people&amp;actor=look_silkloom_weft&amp;edit=custom">打开这个人物的创作室</a></li>
+<li><strong>看轮廓，换衣装。</strong> 在「头型与轮廓」转到侧面，调鼻底到上唇的距离、下巴前后与圆钝度。在「发型与衣装」可以逐件选衣服，也可以借另一位人物的整套穿搭。想多看几种可能，打开「随机设置」，锁住喜欢的发色和衣装，再点「比较四张脸」。<a href="https://pixel.bestranran.ren/?lang=zh#view=people&amp;edit=random">试试随机人物</a></li>
+<li><strong>带走自己的版本。</strong> 点「使用此人物」，再点「用此人物选动作」。从动作页返回会回到刚才的人物和页码。「下载 JSON」保存可编辑的配方，之后用「导入 JSON」继续修改。也可以复制当前人物页的网址，把这套形象分享给别人。</li>
+</ol>
+<details>
+<summary>查看创作室里的头型与轮廓</summary>
+<p><img src="studio-head-zh.webp" alt="同一位人物的头肩近景，右侧可以调整脸宽、头部前后径、面部起伏和鼻唇间距" /></p>
+</details>
+<h2>让人物动起来，走进场景</h2>
+<table>
+<thead>
+<tr>
+<th>将书递给搭档</th>
+<th>亭中小憩</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="studio-book-zh.webp" alt="成人弯下膝，把摊开的书递给面前的小孩。预览下方列出两位演员和书" /></td>
+<td><img src="studio-pavilion-zh.webp" alt="凉亭外观，绿瓦屋顶下站着一名儿童，旁边有书桌、椅子和一棵开花的树" /></td>
+</tr>
+<tr>
+<td>这段动作长 3.05 秒。拖到约 1.5 秒，转到 270°，可以看见两人的手在书边交接。换一位搭档，书仍随动作配备。<a href="https://pixel.bestranran.ren/?lang=zh#view=actions&amp;actor=look_silkloom_weft&amp;partner=look_artclub_clay&amp;action=lend-book">试演递书</a></td>
+<td>转动凉亭，观察屋顶、柱子和人物怎么互相遮挡。点「内部」收起屋顶和前排柱子，就能看到桌面上的书与盆栽。<a href="https://pixel.bestranran.ren/?lang=zh#view=world&amp;scene=pavilion">打开凉亭</a></td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary>从同一角度看凉亭内部</summary>
+<p><img src="studio-pavilion-inside-zh.webp" alt="同一机位切换到内部后，石质地台上的人物、椅子和桌面的书与盆栽清晰可见" /></p>
+</details>
+<p>动作库收录 506 段独立短动作，单段最长 10 秒，可以连续编排或循环播放。日常动作包括打字、喝水和抱宝宝，运动包括网球、游泳和滑雪。世界库有 93 件可单独查看的物品和 10 个预设场景。<a href="https://pixel.bestranran.ren/?lang=zh#view=actions&amp;domain=sport">浏览运动</a> · <a href="https://pixel.bestranran.ren/?lang=zh#view=world">浏览世界</a></p>
+<h2>在自己的项目里使用</h2>
+<p>在仓库根目录运行以下命令，即可在本机打开完整工作室和 Three.js 预览。直接打开 <code>index.html</code> 也可以使用二维创作室。</p>
+<pre><code class="language-sh">python3 -m http.server 8000 --bind 127.0.0.1
+</code></pre>
+<p><a href="http://127.0.0.1:8000/?lang=zh">本机创作室</a> · <a href="pine-three.mjs">Three.js 人物适配器</a></p>
+<p>使用 Docker 时，在同一目录运行 <code>docker compose up --build -d</code>，然后打开<a href="http://127.0.0.1:8080/">本机 8080 端口</a>。</p>
+<p>命令行和网页共用一套预设。在 Node.js 22 或更新版本中运行下面两行，就能把上图的两位演员和递书动作导出成可移植的编排，并检查它能否播放。</p>
+<pre><code class="language-sh">node skills/pixel-layer-studio/scripts/presets.cjs compose --actor look_silkloom_weft --partner look_artclub_clay --actions lend-book &gt; lend-book.json
+node skills/pixel-layer-studio/scripts/presets.cjs check lend-book.json
+</code></pre>
+<p>人物配方记录部件、颜色和造型参数，每个动作声明需要哪些演员和道具。在已加载工作室脚本的网页里，可以取出这两位演员在第 1.5 秒的姿态。</p>
+<pre><code class="language-js">const plan = PinePresets.compose('look_silkloom_weft', ['lend-book'], undefined, 'look_artclub_clay')
+const [adult, child] = plan.sample(1.5)
+</code></pre>
+<p>项目附带的 Codex Skill 可以检索预设、派生新形象或添加短动作。<a href="skills/pixel-layer-studio/guide.zh-CN.md">Skill 中文指南</a> · <a href="skills/pixel-layer-studio.zip">下载 Skill</a> · <a href="character-v1.schema.json">人物 JSON 格式</a> · <a href="cast-v1.schema.json">编排 JSON 格式</a> · <a href="world-standard.md">场景规范</a></p>
+<h2>许可</h2>
+<p>原创代码、人物、动作、场景物件与 Skill 均采用 MIT 许可证，使用或分发时请保留版权与许可声明。随附的 Three.js 保留原作者的 MIT 声明。<a href="LICENSE">MIT 原文</a> · <a href="LICENSE.zh-CN.md">中文译文</a> · <a href="vendor/three-r187/LICENSE">Three.js 许可证</a></p>
+  </article></main>
+</body>
+</html>
