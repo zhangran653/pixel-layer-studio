@@ -17,15 +17,10 @@
   const seedFor = (release, id) => hash('pine/figure-holdout/' + release + '/' + id);
   const search = new URLSearchParams(location.search);
   let reviewKind = Object.hasOwn(reviews, search.get('review')) ? search.get('review') : 'face';
-  function storageKey() {
-    const versions = reviews[reviewKind].join('-') + ({face:'', cast:'.painted.cast', bases:'.bases', cut:'.clothing', features:'.features', ratios:'.ratios', acting:'.acting', garments:'.garments',ink:'.portrait-ink',ensemble:'.ensemble',everyday:'.everyday',storybook:'.storybook','storybook-lips':'.lips'}[reviewKind]);
-    return 'pine.figureStudy.' + versions + '.v1';
-  }
   const stages = [$('canvas-a'), $('canvas-b')];
   const fullRasters = stages.map(() => document.createElement('canvas'));
   let mode = search.get('mode') === 'blind' ? 'blind' : 'model';
   let actors, recipes, neutralFrames, neutralHeight, frames, ceiling, renderRequest = 0, timer = 0;
-  let storageOK = true;
   const packet = new URLSearchParams(location.hash.slice(1));
   let submitted, companion, companionActor;
   function readRecipe(field) {
@@ -56,20 +51,8 @@
   }
   const subjectId = (age, index) => age + '/' + index;
   const ids = Object.keys(ages).flatMap(age => Array.from({ length: 8 }, (_, n) => subjectId(age, n)));
-  function restore() {
-    let data;
-    try { data = JSON.parse(localStorage.getItem(storageKey())); } catch { /* Private browsing or invalid data. */ }
-    const validSalt = Number.isInteger(data?.salt) && data.salt >= 0 && data.salt <= 0xffffffff;
-    const votes = {};
-    if (validSalt) for (const id of ids) {
-      if (['a','b','tie'].includes(data.votes?.[id])) votes[id] = data.votes[id];
-    }
-    return {
-      salt: validSalt ? data.salt : crypto.getRandomValues(new Uint32Array(1))[0],
-      current: ids.includes(data?.current) ? data.current : ids[0], votes
-    };
-  }
-  let session = restore();
+  const newSession = () => ({salt:crypto.getRandomValues(new Uint32Array(1))[0],current:ids[0],votes:{}});
+  let session = newSession();
   const sessions = new Map([[reviewKind, session]]);
   const requestedCase = search.get('case');
   if (mode === 'blind' && ids.includes(requestedCase)) session.current = requestedCase;
@@ -104,10 +87,6 @@
       else url.searchParams.delete(field);
     }
     history.replaceState(null,'',url);
-  }
-  function save() {
-    try { localStorage.setItem(storageKey(), JSON.stringify(session)); }
-    catch { storageOK = false; }
   }
   function flipped(id) {
     const group = ids.filter(other => other.split('/')[0] === id.split('/')[0]);
@@ -618,7 +597,7 @@
       b.setAttribute('aria-pressed', b.dataset.vote === vote);
       b.disabled = done;
     });
-    $('saved').textContent = !storageOK ? '本次评审只保存在当前页面' : done ? '评审已完成' : vote ? '本组偏好已保存' : '进度自动保存在此浏览器';
+    $('saved').textContent = done ? '评审已完成' : vote ? '本组已评' : '本页内可继续评审';
     $('results').hidden = !done;
     if (done) {
       const caption = doc => faceReviews.has(reviewKind) ? looks.faceFinishes[doc.face.finish || 'original'] : doc.packs[looks.core];
@@ -659,7 +638,6 @@
   function navigate(id) {
     if (!ids.includes(id)) return;
     session.current = id;
-    save();
     setSample();
     syncAddress();
   }
@@ -669,7 +647,7 @@
     const index = ids.indexOf(session.current);
     const next = [...ids.slice(index + 1), ...ids.slice(0, index)].find(id => !session.votes[id]);
     if (next) navigate(next);
-    else { save(); updateReview(); refreshLinks(); }
+    else { updateReview(); refreshLinks(); }
   });
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
     mode = b.dataset.mode;
@@ -704,9 +682,8 @@
   $('before').onchange = $('drawn-form').onchange = $('subject').onchange = () => { setSample(); syncAddress(); };
   $('review-kind').onchange = () => {
     reviewKind = $('review-kind').value;
-    session = sessions.get(reviewKind) || restore();
+    session = sessions.get(reviewKind) || newSession();
     sessions.set(reviewKind, session);
-    save();
     setSample();
     syncAddress();
   };
@@ -762,7 +739,6 @@
   if (['chin','chin-pad'].includes($('before').value) && !search.has('subject')) $('subject').value = 'baby02-profile';
   if ($('before').value === 'baby-nose' && !search.has('subject')) $('subject').value = 'baby02-pad';
   if ([...$('subject').options].some(o => o.value === search.get('subject'))) $('subject').value = search.get('subject');
-  save();
   const phase = search.get('phase'), value = Number(phase);
   setSample(search.get('action') || 'idle',
     phase !== null && phase.trim() && Number.isFinite(value) && value >= 0 && value <= 100 ? value : 17);

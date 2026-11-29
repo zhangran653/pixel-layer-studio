@@ -9,9 +9,10 @@ const root = path.join(__dirname, '..'),
   read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const context = vm.createContext({ structuredClone, crypto: webcrypto });
 for (const [, source] of read('index.html').matchAll(/<script defer src="([^"]+)"/g)) {
-  if (source === 'world-editor.js') break;
+  if (source === 'preset-browser.js') break;
   vm.runInContext(read(source), context, { filename: source });
 }
+vm.runInContext(read('appearance-store.js'),context,{filename:'appearance-store.js'});
 const { PineWorld: world, PineMotion: motion, PineLooks: looks, PineWardrobe: store } = context;
 const activity = vm.runInContext('activityMotion', context),
   clone = (v) => JSON.parse(JSON.stringify(v));

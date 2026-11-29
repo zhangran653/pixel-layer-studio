@@ -12,12 +12,6 @@
   const sizeSlider = id('character-size');
   const motionPref = matchMedia('(prefers-reduced-motion: reduce)');
   const linkedCharacter = new URL(location.href).searchParams.get('character');
-  let savedCharacter;
-  try {
-    savedCharacter = localStorage.getItem('pineCreek.character');
-    const saved = Number(localStorage.getItem('pineCreek.characterSize'));
-    if (Number.isInteger(saved) && saved >= 45 && saved <= 110) sizeSlider.value = saved;
-  } catch { /* The page also works when browser storage is unavailable. */ }
   const movement = hikerMotion.create(hikerTrail.pathY, -12, {
     seat:hikerTrail.restSpot, size:sizeSlider.valueAsNumber/100, ambient:!motionPref.matches,
   });
@@ -29,7 +23,7 @@
   let cutHeight=(levels.valueAsNumber-.5)/Number(levels.max);
   const rad = Math.PI / 180, tick = 1/20;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  let character=cast.has(linkedCharacter)?linkedCharacter:cast.has(savedCharacter)?savedCharacter:'hiker';
+  let character=cast.has(linkedCharacter)?linkedCharacter:'hiker';
   let actor=cast.get(character).body;
   let yaw = -60*rad, elevation = 25*rad, pose = movement.sample(), model = actor.makePose(pose);
   let viewWidth=480, viewHeight=245;
@@ -216,7 +210,6 @@
     if(character===b.dataset.character) return;
     character=b.dataset.character;actor=cast.get(character).body;
     model=actor.makePose(pose);
-    try { localStorage.setItem('pineCreek.character',character); } catch { /* Optional preference. */ }
     const url=new URL(location.href);url.searchParams.set('character',character);
     try { history.replaceState(null,'',url); } catch { /* Local-file navigation can be restricted. */ }
     syncCharacter();
@@ -226,9 +219,6 @@
   sizeSlider.addEventListener('input',()=>{
     movement.setSize(sizeSlider.valueAsNumber/100);
     pose=movement.sample();model=actor.makePose(pose);readouts();invalidate();
-  });
-  sizeSlider.addEventListener('change',()=>{
-    try { localStorage.setItem('pineCreek.characterSize',sizeSlider.value); } catch { /* Optional preference. */ }
   });
   motionPref.addEventListener('change',()=>{
     movement.setAmbient(!motionPref.matches);

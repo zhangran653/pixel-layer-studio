@@ -670,6 +670,7 @@ function check(studyBench) {
     }
     const resume = query.get('resume');
     if (['bases','cut','features','ratios','acting','garments'].includes(resume)) {
+      for(let i=0;i<32;i++) document.querySelector('[data-vote="tie"]').click();
       const cut = resume==='cut', features = resume==='features', ratios=resume==='ratios', acting=resume==='acting';
       const garments = resume==='garments';
       const target = garments ? PineLooks.garmentRelease : acting ? PineLooks.expressionRelease : ratios ? PineLooks.figureRatioRelease : features ? PineLooks.featureStudyRelease : cut ? PineLooks.clothingStudyRelease : PineLooks.baseFaceRelease;
@@ -703,9 +704,9 @@ function check(studyBench) {
       return;
     }
     if (resume === 'cast') {
-      expect($('review-kind').value === 'cast' && $('progress').textContent.includes('1 / 32') &&
+      expect($('review-kind').value === 'cast' && $('progress').textContent.includes('0 / 32') &&
         $('results').hidden && !$('edit-a').hasAttribute('href'), 'separate whole-cast session did not restore');
-      for (let i=0;i<31;i++) document.querySelector('[data-vote="tie"]').click();
+      for (let i=0;i<32;i++) document.querySelector('[data-vote="tie"]').click();
       expect(!$('results').hidden && $('progress').textContent.includes('32 / 32'), 'cast review did not finish');
       const sides = [linkedRecipe('a'), linkedRecipe('b')];
       const reports = [];
@@ -734,9 +735,8 @@ function check(studyBench) {
       return;
     }
     if (resume) {
-      expect(!$('results').hidden && $('counts').rows.length === 4 && !$('edit-b').hidden, 'saved review did not restore');
-      expect($('progress').textContent.includes('32 / 32'), 'saved votes did not restore');
-      $('qa').textContent = 'Restored 32 recorded votes';
+      expect($('results').hidden && $('progress').textContent.includes('0 / 32'), 'reloaded page reused browser votes');
+      $('qa').textContent = 'Fresh page starts a fresh review';
       return;
     }
     expect($('subject').value === 'baby' && $('before').value === '1.19.0' && $('bearing').value === '270',
@@ -859,7 +859,7 @@ function check(studyBench) {
     expect(!$('results').hidden && $('counts').rows.length === 4 && !$('edit-a').hidden, 'complete review missing results');
     const rows = [...$('counts').rows].map(row => [...row.cells].slice(1).map(td => +td.textContent));
     expect(rows.every(row => row.reduce((a,b)=>a+b,0) === 8) && rows.reduce((n,r)=>n+r[1],0) === 31, 'wrong age/vote totals');
-    expect(Object.keys(JSON.parse(localStorage.getItem('pine.figureStudy.1.19.2-1.19.3.v1')).votes).length === 32, 'review not persisted');
+    expect(localStorage.getItem('pine.figureStudy.1.19.2-1.19.3.v1') === null, 'review wrote to browser storage');
     expect(localStorage.getItem('pine.figureStudy.1.18.0-1.19.0.v1') === '{"salt":77,"votes":{"adult/0":"b"}}', 'archived results were overwritten');
     choose('review-kind','cast');
     expect($('progress').textContent.includes('0 / 32') && !$('edit-b').hasAttribute('href'), 'new cast inherited face votes');

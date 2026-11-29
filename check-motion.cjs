@@ -20,6 +20,7 @@ const builtins = [
   'duet-clips',
   'motion-gestures',
   'movement-clips',
+  'sport-clips',
   'daily-clips',
   'social-clips',
   'work-clips',
@@ -348,6 +349,30 @@ for (const id of ['sidestep', 'backstep', 'quiet-walk', 'march', 'pivot', 'skip'
 const adult = motion.characters.get('surveyor'),
   kid = motion.characters.get('child'),
   baby = motion.characters.get('baby');
+const sportContact=vm.runInContext('activityMotion.contact',context);
+// Each sport has a real contact or body orientation that must survive retargeting.
+for (const athlete of [adult,kid]) {
+  for (const id of ['tennis-forehand','tennis-volley']) {
+    const [{pose}]=motion.actions.get(id).sample(.5,athlete);
+    const [racket,ball]=pose.props;
+    assert.ok(distance(sportContact(racket,[0,0,0]),pose.arms[0].hand)<1e-7);
+    assert.ok(distance(sportContact(racket,context.PineWorld.items.get(racket.kind).anchors.strings),sportContact(ball,[0,0,0]))<1e-7);
+  }
+  for (const id of ['swim-freestyle','swim-breaststroke']) {
+    const clip=motion.actions.get(id), first=clip.sample(0,athlete)[0].pose, next=clip.sample(.45,athlete)[0].pose;
+    assert.ok(first.torso[2]>.9 && next.torso[2]>.9,id+' horizontal swimming spine');
+    assert.ok(distance(first.arms[0].hand,next.arms[0].hand)>.09*athlete.rig.height);
+    assert.ok(!motion.accepts(clip,0,baby));
+  }
+  for (const id of ['ski-push','ski-carve']) for(const u of [.1,.5,.85]) {
+    const [{pose}]=motion.actions.get(id).sample(u,athlete);
+    for(const [i,foot] of pose.feet.entries()){
+      const [ski,pole]=pose.props.slice(i*2,i*2+2);
+      assert.ok(distance(sportContact(ski,[0,0,0]).slice(0,2),foot.slice(0,2))<1e-7);
+      assert.ok(distance(sportContact(pole,[0,0,0]),pose.arms[i].hand)<1e-7);
+    }
+  }
+}
 // An authored action is a short independent cue. A score can still deliberately
 // slow a cue down, including old files that used a 17-second stair round trip.
 const shortIds=vm.runInContext('[...everydayShortClips,...objectShortClips,...workshopShortClips,...shortFootwork,...shortDuets].map(c=>c.id)', context);

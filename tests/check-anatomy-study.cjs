@@ -185,7 +185,7 @@ function runPage(name, inspect, query, clock = '') {
     inspect.toString() +
     ')());' +
     '}catch(err){document.getElementById("qa").textContent="FAIL "+err.stack}});</script>';
-  const html = readFileSync(join(root, name), 'utf8')
+  const html = readFileSync(join(root, name === 'atelier.html' ? 'tests/fixtures/atelier.html' : name), 'utf8')
     .replace('<head>', '<head>' + base + clock)
     .replace('</body>', test + '</body>');
   const path = join(temp, name);

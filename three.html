@@ -25,6 +25,7 @@
   <script defer src="duet-clips.js"></script>
   <script defer src="motion-gestures.js"></script>
   <script defer src="movement-clips.js"></script>
+  <script defer src="sport-clips.js"></script>
   <script defer src="daily-clips.js"></script>
   <script defer src="social-clips.js"></script>
   <script defer src="work-clips.js"></script>
@@ -59,7 +60,8 @@
   <script defer src="anatomy-core.js"></script>
     <script defer src="designer-body.js"></script>
   <script defer src="appearance.js"></script>
-  <script defer src="appearance-store.js"></script>
+  <script defer src="preset-library.js"></script>
+  <script defer src="preset-collection.js"></script>
 </head>
 <body data-workspace="three">
     <header data-app-nav="three"></header>
@@ -69,7 +71,7 @@
         <h1>三维预览</h1>
       </div>
       <div class="page-actions">
-          <a id="preview-back" class="work-button" href="studio.html">打开动作工坊</a>
+          <a id="preview-back" class="work-button" href="studio.html">打开动作图鉴</a>
       </div>
     </header>
     <section class="three-panel" aria-label="可环视的 Three.js 人物场景">
@@ -108,7 +110,7 @@
         status.hidden = false;
         status.textContent = location.protocol === 'file:'
           ? '请通过本地 HTTP 服务打开此页，以加载 Three.js 模块。'
-          : '三维场景未能启动。请使用支持 WebGL 2 的浏览器，或返回动作工坊观看。';
+          : '三维场景未能启动。请使用支持 WebGL 2 的浏览器，或返回动作图鉴观看。';
       }
     }, { once: true });
   </script>

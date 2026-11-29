@@ -355,56 +355,7 @@
     change({ ...plan.score, scene }, () => { selection = n; picked = true; }, '已放入「' + W.items.get(selected).label + '」，可以调整位置。');
     PineWorkspace.openTool('placements', true);
   };
-  function camera(yaw, tilt) {
-    const a = Math.cos(yaw),
-      b = Math.sin(yaw),
-      c = Math.cos(tilt),
-      s = Math.sin(tilt);
-    return (x, y, z) => [-b * x + a * y, (a * x + b * y) * s - c * z, (a * x + b * y) * c + s * z];
-  }
-  function corners(d) {
-    const { body: b, model: m } = d,
-      q = m.bounds || [0, 0, 0, b.nx, b.ny, b.nz],
-      c = Math.cos(d.heading),
-      s = Math.sin(d.heading),
-      pts = [];
-    for (const x of [q[0], q[3]])
-      for (const y of [q[1], q[4]])
-        for (const z of [q[2], q[5]]) {
-          const dx = (x - b.nx * 0.5) / b.density,
-            dy = (y - b.ny * 0.5) / b.density;
-          pts.push([d.x + c * dx - s * dy, d.y + s * dx + c * dy, d.z + z / b.density]);
-        }
-    return pts;
-  }
-  function tile(canvas, id, direction = 37) {
-    const b = W.geometry(id, 'standard'),
-      ctx = canvas.getContext('2d'),
-      w = canvas.width,
-      h = canvas.height;
-    const yaw = direction * rad,
-      tilt = 24 * rad,
-      P = camera(yaw, tilt),
-      d = { ...b, x: 0, y: 0, z: 0, heading: 0 };
-    const pts = corners(d).map((p) => P(...p)),
-      xs = pts.map((p) => p[0]),
-      ys = pts.map((p) => p[1]);
-    const loX = Math.min(...xs),
-      hiX = Math.max(...xs),
-      loY = Math.min(...ys),
-      hiY = Math.max(...ys);
-    const scale = Math.min((w - 6) / (hiX - loX), (h - 6) / (hiY - loY));
-    ctx.clearRect(0, 0, w, h);
-    b.body.draw(
-      ctx,
-      b.model,
-      w / 2 - (scale * (loX + hiX)) / 2,
-      h / 2 - (scale * (loY + hiY)) / 2,
-      yaw,
-      tilt,
-      scale
-    );
-  }
+  const {camera, corners, tile} = presetWorldView;
   function selectItem(id) {
     selected = id;
     const d = W.items.get(id);

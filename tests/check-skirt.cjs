@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const context = vm.createContext({ structuredClone });
 for (const [,file] of read('index.html').matchAll(/<script defer src="([^"]+)"/g)) {
-  if (file === 'world-editor.js') break;
+  if (file === 'preset-browser.js') break;
   vm.runInContext(read(file),context,{ filename:file });
 }
 const { PineLooks:looks, PineMotion:motion } = context;

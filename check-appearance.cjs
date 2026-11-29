@@ -22,6 +22,7 @@ const sources = [
   'duet-clips',
   'motion-gestures',
   'movement-clips',
+  'sport-clips',
   'daily-clips',
   'social-clips',
   'work-clips',

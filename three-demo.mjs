@@ -30,31 +30,25 @@ function lightClearing(scene) {
 }
 
 function showcases(motion) {
-  PineWardrobe.hydrate();
   const choices = new Map();
   const register = (key, label, score) =>
-    choices.set(key, { label, plan: PineWardrobe.readScoreFile(score) });
+    choices.set(key, { label, plan: motion.compile(score) });
   register('greet', '相互击掌', {
     version: 1,
     loop: true,
     steps: [{ action: 'highfive', actors: ['child', 'mother'] }]
   });
   for (const [key, label] of Object.entries(motion.presetLabels)) register(key, label, motion.presets[key]);
-  try {
-    const snapshot = PineWardrobe.snapshot();
-    if (snapshot) {
-      const source = new URLSearchParams(location.search).get('from');
-      register('studio', source === 'world' ? '当前场景' : source === 'atelier' ? '当前人物试演' : '工坊当前编排', snapshot);
-      return choices;
+  const params=new URLSearchParams(location.search);
+  const scene=PinePresets.scenes.get(params.get('scene'));
+  if(scene) register('studio',scene.label,scene.score);
+  else {
+    const clip=motion.actions.get(params.get('action')), actor=PinePresets.person(params.get('actor'));
+    if(clip && PinePresets.compatible(clip,actor)) {
+      const partner=PinePresets.partners(clip,actor).find(p=>p.id===params.get('partner'));
+      const {step}=PinePresets.cast(clip,actor,partner);
+      register('studio',clip.label,{version:1,loop:true,steps:[step]});
     }
-  } catch {
-    /* A directly opened preview can still use its last saved score. */
-  }
-  try {
-    const saved = JSON.parse(localStorage.getItem('pineCreek.motionScores.v1') || 'null');
-    if (saved?.books?.[saved.book]) register('studio', '工坊当前编排', saved.books[saved.book]);
-  } catch {
-    /* Built-in scores also work without browser storage. */
   }
   return choices;
 }
@@ -288,7 +282,7 @@ export function startClearing(motion) {
   observer.observe(canvas.parentElement);
   resize();
   const wanted = new URL(location.href).searchParams.get('show');
-  choose(choices.has(wanted) ? wanted : 'family', true);
+  choose(choices.has(wanted) ? wanted : choices.has('studio') ? 'studio' : 'family', true);
   id('three-controls').disabled = false;
   id('gl-status').hidden = true;
   window.addEventListener('pagehide', (event) => {

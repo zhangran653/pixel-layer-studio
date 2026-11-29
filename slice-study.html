@@ -256,14 +256,9 @@
   function reportStance() {
     poseLabel.textContent = stance===0?'站立':stance>0?'左脚在前':'右脚在前';
   }
-  function save() {
-    try {
-      localStorage.setItem('pineCreek.sliceStudy.v1',JSON.stringify({personAngle:angleInput.valueAsNumber,personLayer:heightInput.valueAsNumber,stance}));
-    } catch { /* This study also works without storage. */ }
-  }
   function finishStep() {
     stance=step.to;step=null;raf=0;stepButton.disabled=false;
-    model=makePose(stance,0,0);reportStance();draw();save();
+    model=makePose(stance,0,0);reportStance();draw();
   }
   function animate(time) {
     if(!step) return;
@@ -284,24 +279,9 @@
     if(matchMedia('(prefers-reduced-motion: reduce)').matches) { finishStep();return; }
     stepButton.disabled=true;poseLabel.textContent='迈步中';raf=requestAnimationFrame(animate);
   });
-  for(const input of [angleInput,heightInput]) {
-    input.addEventListener('input',draw);
-    input.addEventListener('change',()=>{if(!step) save();});
-  }
-  function restore(state) {
-    const saved=state||{};
-    const valid=(v,min,max,fallback)=>Number.isInteger(v)&&v>=min&&v<=max?v:fallback;
-    const az=valid(saved.personAngle,0,360,355), level=valid(saved.personLayer,1,nz,14), pose=valid(saved.stance,-1,1,0);
-    if (step) { cancelAnimationFrame(raf);step=null;stepButton.disabled=false; }
-    angleInput.value=az;heightInput.value=level;
-    if(stance!==pose) { stance=pose;model=makePose(stance,0,0); }
-    else if (raf) model=makePose(stance,0,0);
-    raf=0;reportStance();draw();
-  }
+  for(const input of [angleInput,heightInput]) input.addEventListener('input',draw);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-  let saved;
-  try { saved=JSON.parse(localStorage.getItem('pineCreek.sliceStudy.v1')); } catch {}
-  restore(saved);
+  angleInput.value=355;heightInput.value=14;reportStance();draw();
 })();
 </script>
 </main></body></html>

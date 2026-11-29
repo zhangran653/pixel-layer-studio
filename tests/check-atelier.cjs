@@ -1491,7 +1491,7 @@ function checkStudioMotions() {
       'activity categories'
     );
     byId('motion-browser').open = true;
-    set('who',''); expect(byId('which').options.length===500,'browse the whole catalog without choosing an actor');
+    set('who',''); expect(byId('which').options.length===PineMotion.actions.size,'browse the whole catalog without choosing an actor');
     set('which','baby-find-feet'); expect(byId('motion-supplies').textContent.includes('演员'),'provide an age-appropriate main actor automatically');
     set('motion-domain','movement'); set('motion-duration','short'); set('motion-people','solo'); set('motion-ending','transition');
     const choices=Array.from(byId('which').options,o=>o.value);
@@ -1628,7 +1628,7 @@ try {
     }))],
     ['index', checkWorldEditor, '?scene=street']
   ]) {
-    const page = readFileSync(join(root, name + '.html'), 'utf8')
+    const page = readFileSync(join(root, 'tests/fixtures', name + '.html'), 'utf8')
       .replace('<head>', '<head><base href="' + base + '">')
       .replace('</head>', '<style>#mirror{width:640px!important;height:360px!important}</style></head>')
       .replace(

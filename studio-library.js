@@ -8,6 +8,7 @@ const studioLibrary = (() => {
     life:['生活起居','日常','洗漱与仪容','穿衣与整理','等候与休息','姿势与休息','茶点与厨房','家务','家务与收纳','现代生活','手机与通勤','家具与照明'],
     expression:['表情与沟通','神情与反应','交流与示意','手势与情绪'],
     movement:['步态与运动','移动','姿态转换','步态与移动','体能与平衡','舞步与律动','运动与舞蹈'],
+    sport:['体育运动','网球','游泳','滑雪'],
     work:['学习与工作','学习与工作','阅读与课堂','办公与协作','学习与书桌','桌面操作','文件与服务','教学与导览','零售与服务'],
     arts:['艺术与手艺','音乐与游戏','音乐与节拍','舞台与摄影','书画与传统工艺','手工与纺织'],
     outdoors:['户外与探索','园艺与观察','户外与调查'],
@@ -143,6 +144,7 @@ const studioLibrary = (() => {
   for (const clip of [
     ...gestureActions,
     ...movementActions,
+    ...sportActions,
     ...dailyActions,
     ...socialActions,
     ...worldActions, ...everydayShortClips, ...objectShortClips, ...workshopShortClips, ...shortFootwork, ...shortDuets

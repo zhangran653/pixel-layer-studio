@@ -438,10 +438,10 @@ const atelierPreview = (() => {
       const span = gap + frames.reduce((sum, f) => sum + 2 * f.halfWidth, 0);
       const top = Math.min(...frames.map((f) => f.top)),
         bottom = Math.max(...frames.map((f) => f.bottom));
-      const padTop = h * 0.055;
-      scale = Math.min((w * (compact ? 0.94 : 0.87)) / span, (h - padTop) / (bottom - top));
+      const padTop = h * 0.055, padBottom = compact ? h * 0.035 : 0;
+      scale = Math.min((w * (compact ? 0.94 : 0.87)) / span, (h - padTop - padBottom) / (bottom - top));
       let cursor = (w - scale * span) / 2;
-      const baseline = padTop + (h - padTop - (bottom - top) * scale) / 2 - top * scale;
+      const baseline = padTop + (h - padTop - padBottom - (bottom - top) * scale) / 2 - top * scale;
       origins = frames.map((f) => {
         const origin = [cursor + (f.halfWidth - f.x) * scale, baseline - f.y * scale];
         cursor += (2 * f.halfWidth + gap) * scale;
@@ -600,7 +600,7 @@ const atelierPreview = (() => {
           previous.clip.id,
           previous.bearing,
           previous.view,
-          false,
+          previous.fit && previous.view === 'body',
           layer,
           w / logicalSizes.get(canvas)[0],
           previous.detail,
@@ -629,6 +629,7 @@ const atelierPreview = (() => {
       view = 'body',
       detail = true,
       landmarks = false,
+      fit = false,
       still = true
     }) {
       if (disposed) return;
@@ -649,7 +650,7 @@ const atelierPreview = (() => {
         angle === previous.bearing &&
         view === previous.view &&
         detail === previous.detail &&
-        landmarks === previous.landmarks && still === previous.still
+        landmarks === previous.landmarks && fit === previous.fit && still === previous.still
       )
         return;
       previous = {
@@ -662,7 +663,7 @@ const atelierPreview = (() => {
         bearing: angle,
         view,
         detail,
-        landmarks, still
+        landmarks, fit, still
       };
       render();
     }
@@ -724,7 +725,7 @@ const atelierPreview = (() => {
           : Math.abs(first[1].y - first[0].y) > Math.abs(first[1].x - first[0].x)
             ? 18
             : 68;
-    const elevation=clip.station==='desk'?23:scenery.length?14:clip.group==='双人交接'?12:0;
+    const elevation=clip.group==='游泳'?29:clip.station==='desk'?23:scenery.length?14:clip.group==='双人交接'?12:0;
     const camera = lens(bearing, false,elevation),
       fixed = { left: Infinity, right: -Infinity, top: Infinity, bottom: 0,elevation };
     for (let n = 0; n <= 10; n++) {
@@ -747,6 +748,8 @@ const atelierPreview = (() => {
       });
     }
     for (const p of scenery) {
+      // The swimmer and stroke set the camera. The lane may extend beyond the shot.
+      if(p.kind==='swim-lane') continue;
       const bounds=projectedBounds({...PineWorld.geometry(p.kind,'standard'),...p},camera);
       fixed.left=Math.min(fixed.left,bounds[0]); fixed.right=Math.max(fixed.right,bounds[2]);
       fixed.top=Math.min(fixed.top,bounds[1]); fixed.bottom=Math.max(fixed.bottom,bounds[3]);

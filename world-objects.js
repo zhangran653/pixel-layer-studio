@@ -4,6 +4,7 @@ const PineWorld = (() => {
   const realms = { modern: '现代', historic: '古代', fantasy: '奇幻', scifi: '科幻' };
   const families = {
     transport: '交通工具',
+    sport: '运动器材',
     plants: '花草树木',
     buildings: '建筑与设施',
     furniture: '家具与照明',

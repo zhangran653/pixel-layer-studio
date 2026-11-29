@@ -290,5 +290,5 @@ const pineCharacterGallery = (() => {
       currentKey=selected; draw();
     }};
   }
-  return {create};
+  return {create, entry, dimensions};
 })();

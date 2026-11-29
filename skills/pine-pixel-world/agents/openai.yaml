@@ -1,0 +1,4 @@
+interface:
+  display_name: "松溪像素世界"
+  short_description: "复用和组合松溪的像素人物、动作与世界预设，制作可播放的场景并扩展素材库"
+  default_prompt: "用 $pine-pixel-world 从预设中选一位演员和一个场景，组合动作并验证播放。"

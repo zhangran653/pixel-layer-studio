@@ -3,7 +3,8 @@
   if (typeof document === 'undefined') return;
   const pages = {
     atelier: ['人物', 'atelier.html'], studio: ['动作', 'studio.html'],
-    world: ['世界', 'index.html'], three: ['三维预览', 'three.html']
+    world: ['世界', 'index.html#view=world'], skills: ['Skills','skills.html'],
+    ...(document.querySelector('[data-desk]') ? {three: ['三维预览', 'three.html']} : {})
   };
   const resources = [
     ['松溪步道', 'trail.html'], ['人物切片', 'slice-study.html'], ['人体建模台', 'anatomy-study.html'], ['原画转切片实验', 'turnaround-lab.html'], ['形象规范', 'appearance-standard.html'],
@@ -74,6 +75,7 @@
   const desk = document.querySelector('[data-desk]');
   const viewKey = 'pinePixel.workspace.view.' + current;
   function lastView() {
+    if (!desk) return;
     const navigation = performance.getEntriesByType('navigation')[0]?.type;
     if (['reload', 'back_forward'].includes(navigation) && history.state?.pineView) return history.state.pineView;
     if (location.search || location.hash) return;
@@ -188,10 +190,11 @@
   const from = new URLSearchParams(location.search).get('from');
   const backLink = document.getElementById('preview-back');
   if (backLink && previewIds[from]) {
-    backLink.href = pages[from][1];
-    backLink.textContent = '返回' + { atelier: '人物创作室', studio: '动作工坊', world: '世界编辑器' }[from];
-    const scene = new URLSearchParams(location.search).get('scene');
-    if (from === 'world' && scene) backLink.search = new URLSearchParams({ scene });
+    const params=new URLSearchParams(location.search);
+    const selection=new URLSearchParams({view:{atelier:'people',studio:'actions',world:'world'}[from]});
+    for(const key of ['actor','action','partner','scene']) if(params.has(key)) selection.set(key,params.get(key));
+    backLink.href='index.html#'+selection;
+    backLink.textContent='返回'+{atelier:'人物图鉴',studio:'动作图鉴',world:'世界图鉴'}[from];
     backLink.addEventListener('click', e => {
       if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !document.referrer) return;
       const ref = new URL(document.referrer), dest = new URL(backLink.href);
