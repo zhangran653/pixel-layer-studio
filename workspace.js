@@ -198,11 +198,10 @@
   const from = new URLSearchParams(location.search).get('from');
   const backLink = document.getElementById('preview-back');
   if (backLink && previewIds[from]) {
-    const params=new URLSearchParams(location.search);
+    const params=LayerDrafts.previewParams(location);
     const selection=new URLSearchParams({view:{atelier:'people',studio:'actions',world:'world'}[from]});
     if(locale) selection.set('lang',locale.lang);
-    const looks=new URLSearchParams(location.hash.slice(1)).get('looks');if(looks)selection.set('looks',looks);
-    for(const key of ['actor','action','partner','scene']) if(params.has(key)) selection.set(key,params.get(key));
+    for(const key of ['actor','action','partner','scene','looks']) if(params.has(key)) selection.set(key,params.get(key));
     backLink.href='index.html#'+selection;
     backLink.textContent=locale?.lang==='en' ? 'Back to '+{atelier:'characters',studio:'actions',world:'world'}[from] : '返回'+{atelier:'人物图鉴',studio:'动作图鉴',world:'世界图鉴'}[from];
     backLink.addEventListener('click', e => {

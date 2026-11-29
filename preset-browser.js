@@ -69,19 +69,16 @@
     const p=f.has('view') ? f : q;
     I.set(I.detect(new URL(location.href),navigator.languages || [navigator.language]));
     if(!drafts.restore(p)) $('file-status').textContent=t('链接中的人物配方无效。','This link contains an invalid character recipe.');
-    for(const [key,doc] of drafts.drafts) if(!peopleById.has(key)) {
-      const entry=pineCharacterGallery.entry(key,doc); people.unshift(entry);peopleById.set(key,entry);
-    }
     const view=p.get('view') || (p.has('scene')?'world':'people');
-    const actor=P.person(p.get('actor') || p.get('person') || p.get('preset'))?.id;
+    const actor=drafts.person(p.get('actor') || p.get('person') || p.get('preset'))?.id;
     const from=new URLSearchParams(p.get('from') || '');
     if(from.has('view')) {from.delete('looks');from.set('lang',I.lang);}
-    return {view:Object.hasOwn(sections,view)?view:'people',actor,partner:P.person(p.get('partner'))?.id,
+    return {view:Object.hasOwn(sections,view)?view:'people',actor,partner:drafts.person(p.get('partner'))?.id,
       action:M.actions.has(p.get('action'))?p.get('action'):undefined,
       scene:P.scenes.has(p.get('scene'))?p.get('scene'):undefined,item:W.items.has(p.get('item'))?p.get('item'):undefined,
       shelf:p.get('shelf')==='items'||p.has('item')?'items':'scenes',scope:p.get('scope')==='actor' && actor?'actor':'all',
       ...(view==='people' ? {list:readPeopleList(p),edit:['random','custom'].includes(p.get('edit'))?p.get('edit'):undefined} : {}),
-      ...(view==='actions' && from.get('view')==='people' && P.people.has(from.get('actor')) ? {from:from.toString()} : {}),
+      ...(view==='actions' && from.get('view')==='people' && drafts.person(from.get('actor')) ? {from:from.toString()} : {}),
       domain:M.domainLabels[p.get('domain')]?p.get('domain'):''};
   }
   function go(values) {
@@ -140,14 +137,13 @@
     take=null; actionPaint=null; worldPaint=null;
     personMirror?.dispose(); personMirror=null;
     const actorId=route.actor;
-    actor=P.person(actorId) || P.person(people[0].key);
+    actor=drafts.person(actorId) || P.person(people[0].key);
     clip=M.actions.get(route.action) || clips[0];
     if(view==='actions') {
       if(route.scope==='actor' && !P.compatible(clip,actor)) clip=M.findActions(actor,{eitherRole:true})[0];
       if(!actorId) actor=preferred(clip);
       if(P.compatible(clip,actor)) {
-        const companion=P.partners(clip,actor).find(p=>p.id===route.partner);
-        take=P.cast(clip,actor,companion);
+        take=drafts.action(clip,actor,route.partner);
       }
     }
     scene=P.scenes.get(route.scene) || P.scenes.values().next().value;
@@ -167,10 +163,10 @@
       const label=t('返回人物图鉴'+(page?' · 第 '+page+' 页':''),'Back to characters'+(page?' · Page '+page:''));
       back.href=hash(Object.fromEntries(origin));
       back.textContent='← '+label;
-      back.title=named('people',P.people.get(origin.get('actor')));
+      back.title=named('people',drafts.person(origin.get('actor')).recipe);
       back.setAttribute('aria-label',label+t('，',', ')+back.title);
     }
-    $('total').textContent=({people:t((P.people.size-drafts.drafts.size)+' 位预设人物',(P.people.size-drafts.drafts.size)+' presets')+(drafts.drafts.size?t(' · '+drafts.drafts.size+' 位自定义',' · '+drafts.drafts.size+' custom'):''),
+    $('total').textContent=({people:t(people.length+' 位预设人物',people.length+' presets'),
       actions:t(M.actions.size+' 段独立动作',M.actions.size+' actions'),world:t(P.scenes.size+' 个场景',P.scenes.size+' scenes')+' · '+objects(W.items.size),skills:t('MIT 许可','MIT licensed')})[view];
     for(const a of $('main-nav').children) {
       const dest=a.dataset.view; a.toggleAttribute('aria-current',dest===view);
@@ -331,18 +327,20 @@
     const id=e.key || e.id;
     const previewActor=kind==='actions' ? (route.actor && P.compatible(e,actor) ? actor : preferred(e)) : undefined;
     const key=[kind,id,previewActor?.id,kind==='actions' ? route.partner : ''].join('/');
-    let im=thumbCache.get(key);
+    const cacheable=kind!=='actions' || !(drafts.has(previewActor?.id) || drafts.has(route.partner));
+    let im=cacheable && thumbCache.get(key);
     if(!im) {
       im=make('canvas'); im.width=162; im.height=90;
       if(kind==='people') atelierPreview.thumbnail(im,P.person(id),18,'face');
       else if(kind==='actions') {
-        const companion=P.partners(e,previewActor).find(p=>p.id===route.partner);
-        atelierPreview.actionCard(e,P.cast(e,previewActor,companion).cast,sportView(e))(im,e.group==='游泳'?.10:.46);
+        atelierPreview.actionCard(e,drafts.action(e,previewActor,route.partner).cast,sportView(e))(im,e.group==='游泳'?.10:.46);
       }
       else if(kind==='scenes') presetWorldView.sceneView(e)(im,35,.17,false,'standard');
       else presetWorldView.tile(im,id);
-      if(thumbCache.size>=100) thumbCache.delete(thumbCache.keys().next().value);
-      thumbCache.set(key,im);
+      if(cacheable) {
+        if(thumbCache.size>=100) thumbCache.delete(thumbCache.keys().next().value);
+        thumbCache.set(key,im);
+      }
     }
     target.getContext('2d').drawImage(im,0,0,target.width,target.height);
   }
@@ -391,9 +389,11 @@
     $('incompatible').hidden=true; preview.hidden=false;
     const title=$('selection');
     if(shelf==='people') {
-      const doc=P.people.get(actor.id);
+      const doc=actor.recipe;
       title.textContent=named('people',doc);
-      desc.textContent=[P.ages[doc.base],W.realms[doc.identity?.era],PineLooks.library.series[doc.identity?.series]].filter(Boolean).map(cat).join(' · ');
+      const traits=[P.ages[doc.base],W.realms[doc.identity?.era],PineLooks.library.series[doc.identity?.series]].filter(Boolean).map(cat);
+      if(drafts.has(doc.id)) traits.unshift(t('临时试用','Temporary preview'));
+      desc.textContent=traits.join(' · ');
       frameModes([['全身',()=>{face=false;buildInspector();paint();},!face],['头像',()=>{face=true;buildInspector();paint();},face]]);
       const palette=make('div',undefined,'swatches'); palette.setAttribute('aria-label',t('服装及头发配色','Clothing and hair colours'));
       for(const slot of ['hair','top','bottom','shoes','accent']) {
@@ -438,7 +438,7 @@
       if(related.length) {
         const line=make('div',undefined,'resource-list');line.append(make('span',ui('相关动作')));
         for(const c of related.slice(0,4)) line.append(link(named('actions',c),{view:'actions',action:c.id,
-          actor:P.compatible(c,P.person(route.actor))?route.actor:undefined,partner:route.partner}));
+          actor:P.compatible(c,drafts.person(route.actor))?route.actor:undefined,partner:route.partner}));
         details.append(line);
       }
     } else {
@@ -463,9 +463,12 @@
       const params=shelf==='scenes' ? {scene:scene.id,from:'world'} : {
         actor:actor.id,action:shelf==='people'?'idle':clip.id,from:shelf==='people'?'atelier':'studio'};
       if(take?.cast.length===2) params.partner=take.cast.find(p=>p.id!==actor.id).id;
+      const handoff=new URLSearchParams();
+      for(const key of ['actor','partner']) if(drafts.has(params[key])) {
+        handoff.set(key,params[key]);delete params[key];
+      }
+      if(handoff.size) page.hash=drafts.attach(handoff).toString();
       page.search=new URLSearchParams({...params,lang:I.lang,show:'studio',play:'0'});
-      const actorsOnly=new URLSearchParams(params);drafts.attach(actorsOnly);
-      if(actorsOnly.has('looks')) page.hash=new URLSearchParams({looks:actorsOnly.get('looks')});
       const three=make('a',ui('三维预览 ↗'),'three-view');three.href=page;controls.append(three);
     }
     preview.setAttribute('aria-label',title.textContent+t(' 可旋转预览',' · rotatable preview'));
@@ -573,10 +576,12 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden && playing) togglePlay();});
   document.querySelector('.skip').onclick=e=>{e.preventDefault();$('main').focus();};
   $('jump-catalog').onclick=()=>{$('browse-title').focus({preventScroll:true});$('browse-title').scrollIntoView({block:'start'});};
-  const selected=()=>P.people.get(actor.id);
+  const selected=()=>actor.recipe;
   function useCharacter(raw) {
-    const doc=drafts.add(raw);
-    go({view:'people',actor:doc.id,page:drafts.drafts.has(doc.id)?1:undefined});
+    const doc=drafts.use(raw);
+    const address=hash({view:'people',...filters.people,actor:doc.id});
+    history.replaceState(history.state,'',address);
+    update();
   }
   $('edit-person').onclick=()=>layerCharacterStudio.open(selected(),'edit',useCharacter);
   $('random-person').onclick=()=>layerCharacterStudio.open(selected(),'random',useCharacter);

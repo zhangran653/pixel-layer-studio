@@ -19,19 +19,23 @@ globalThis.PinePresets = (() => {
   function compatible(clip, actor) {
     return !!actor && clip.roles.some((_,i) => M.accepts(clip,i,actor));
   }
+  function canPartner(clip, actor, partner) {
+    return !!actor && !!partner && clip.roles.length===2 && actor.id!==partner.id &&
+      ((M.accepts(clip,0,actor) && M.accepts(clip,1,partner)) || (M.accepts(clip,1,actor) && M.accepts(clip,0,partner)));
+  }
   function partners(clip, actor) {
     if (!actor || clip.roles.length !== 2) return [];
-    return [...people.keys()].map(person).filter(p => p.id !== actor.id &&
-      ((M.accepts(clip,0,actor) && M.accepts(clip,1,p)) || (M.accepts(clip,1,actor) && M.accepts(clip,0,p))));
+    return [...people.keys()].map(person).filter(p => canPartner(clip,actor,p));
   }
   function cast(clip, actor, companion, {scene,actorPlacement} = {}) {
     if (!compatible(clip,actor)) throw Error('这位人物不能出演「'+clip.label+'」');
-    let partner;
+    let partner=companion;
     if (clip.roles.length === 2) {
-      const allowed = partners(clip,actor);
-      partner = companion ? allowed.find(p=>p.id===companion.id) :
-        allowed.find(p=>p.id === (actor.tags.includes('adult') ? 'look_workshop_child' : 'look_workshop_mother')) || allowed[0];
-      if (!partner) throw Error('请选择符合动作要求的搭档');
+      if (!partner) {
+        const preferred=person(actor.tags.includes('adult') ? 'look_workshop_child' : 'look_workshop_mother');
+        partner=canPartner(clip,actor,preferred) ? preferred : partners(clip,actor)[0];
+      }
+      if (!canPartner(clip,actor,partner)) throw Error('请选择符合动作要求的搭档');
     }
     return M.prepareAction(clip,{actor,partner,scene,actorPlacement});
   }
@@ -56,5 +60,5 @@ globalThis.PinePresets = (() => {
     });
     return M.compile(score);
   }
-  return { people, scenes, ages, person, addPerson, compatible, partners, cast, compose, addScene };
+  return { people, scenes, ages, person, addPerson, compatible, canPartner, partners, cast, compose, addScene };
 })();

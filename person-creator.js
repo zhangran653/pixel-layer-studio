@@ -220,6 +220,11 @@ const createLayerCharacterStudio = () => {
   $('creator-use').onclick=()=>{const doc=named();if(doc){commit(doc);$('creator').close();}};
   $('creator-download').onclick=()=>{const doc=named();if(doc)download(doc);};
   $('close-creator').onclick=()=>$('creator').close();
-  $('creator').onclose=()=>{mirror?.dispose();mirror=null;};
+  $('creator').onclose=()=>{
+    if($('creator').open) return;
+    mirror?.dispose();mirror=null;draft=null;model=null;previous=null;candidates=[];commit=null;settings=null;
+    $('creator-name').value='';
+    area().replaceChildren();
+  };
   return {open,download};
 };

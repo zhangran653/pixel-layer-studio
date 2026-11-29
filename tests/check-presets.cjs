@@ -5,7 +5,9 @@ const {spawn}=require('node:child_process'), {pathToFileURL}=require('node:url')
 const root=path.resolve(__dirname,'..'), temp=fs.mkdtempSync(path.join(os.tmpdir(),'pine-presets-'));
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
 const chrome=process.env.CHROME_BIN || (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
+const requests=[];
 const server=http.createServer((req,res)=>{
+  requests.push({method:req.method,url:req.url});
   const file=path.join(root,new URL(req.url,'http://localhost').pathname);
   if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()){res.writeHead(404).end();return;}
   const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.zip':'application/zip'}[path.extname(file)];
@@ -56,6 +58,7 @@ async function main() {
     window.ink=()=>el('preview').toDataURL();
   `});
   await navigate(base+'index.html','cards().length===9');
+  const registrySizes=await ev('[PinePresets.people.size,PineMotion.characters.size]');
   assert.ok(await ev('PinePresets.people.size>=500'));
   assert.equal(await ev('PinePresets.people.has("look_body_female")'),false);
   const firstPage=await ev('cards()');await ev('el("pager").lastChild.click()');
@@ -180,6 +183,43 @@ async function main() {
   await send('Page.reload',{ignoreCache:true});await until('el("details")?.innerText.includes("Aster") && !el("return-person").hidden');
   await ev('el("return-person").click()');await until('el("selection").textContent==="Aster"');
   assert.equal(await ev('location.href'),customPage);
+  // Each accepted preview replaces its predecessor without adding catalogue entries or history records.
+  const historyLength=await ev('history.length');
+  let previous=custom;
+  for(let i=0;i<6;i++) {
+    const name='Temporary audition '+i;
+    await ev('el("random-person").click();fire("creator-name",'+JSON.stringify(name)+');el("creator-use").click()');
+    await until('el("selection").textContent==='+JSON.stringify(name));
+    assert.ok(await ev('!LayerDrafts.person('+JSON.stringify(previous)+')'));
+    previous=await ev('new URLSearchParams(location.hash.slice(1)).get("actor")');
+    assert.deepEqual(await ev('[PinePresets.people.size,PineMotion.characters.size]'),registrySizes);
+    assert.equal(await ev('JSON.parse(new URLSearchParams(location.hash.slice(1)).get("looks")).length'),1);
+    assert.equal(await ev('history.length'),historyLength);
+  }
+  assert.equal(await ev('el("total").textContent'),registrySizes[0]+' presets');
+  assert.ok(await ev('el("description").textContent.includes("Temporary preview")'));
+  await ev('fire("query","Temporary audition")');assert.deepEqual(await ev('cards()'),[]);
+  await ev('fire("query","");el("person-actions").click()');await until('!!el("play")');
+  await ev('el("details").querySelector(".cast-row button").click();fire("pick-query","Temporary audition")');
+  assert.equal(await ev('el("pick-list").querySelectorAll("button[data-id]").length'),0);
+  await ev('el("dismiss").click()');
+
+  // A shared duet can restore both guests. An unrelated recipe in its fragment never joins the cast.
+  const guest={...await ev('PinePresets.people.get("look_workshop_mother")'),id:'look_guest_parent',label:'Guest parent'};
+  const unused={...guest,id:'look_unselected_guest'};
+  const duet=new URLSearchParams({view:'actions',actor:custom,partner:guest.id,action:'cradle',lang:'en',
+    looks:JSON.stringify([recipe,guest,unused])});
+  await navigate(base+'index.html#'+duet,'el("details").innerText.includes("Guest parent") && el("details").innerText.includes("Aster")');
+  assert.deepEqual(await ev('[PinePresets.people.size,PineMotion.characters.size]'),registrySizes);
+  assert.ok(await ev('!LayerDrafts.person("look_unselected_guest")'));
+  const handoff=new URL(await ev('document.querySelector(".three-view").href'));
+  const fragment=new URLSearchParams(handoff.hash.slice(1));
+  assert.equal(fragment.get('actor'),custom);assert.equal(fragment.get('partner'),guest.id);
+  assert.deepEqual(JSON.parse(fragment.get('looks')).map(d=>d.id),[custom,guest.id]);
+  assert.ok(!['actor','partner','looks'].some(k=>handoff.searchParams.has(k)));
+  await navigate(base+'index.html#view=people&lang=en','el("title").textContent==="Characters"');
+  assert.ok(await ev('!LayerDrafts.person('+JSON.stringify(custom)+') && !LayerDrafts.person("look_guest_parent")'));
+  assert.deepEqual(await ev('storageTouches'),[]);
   // Import on a fresh file page, reusing a built-in ID without replacing that preset.
   await navigate(file+'?lang=en#view=people','el("title").textContent==="Characters" && cards().length===9');
   const importData={...recipe,id:'look_court_club',label:'Imported Aster'};
@@ -197,7 +237,8 @@ async function main() {
   assert.deepEqual(await ev('storageTouches'),[]);assert.deepEqual(errors,[]);
   await navigate(base+'index.html?lang=zh#view=people&edit=random','el("creator").open && !!el("edit-random-age")');
   await ev('el("close-creator").click()');assert.deepEqual(errors,[]);
-  console.log('Character studio passed · bilingual search, random locks, face auditions, shape controls, shared actors, downloaded JSON, import, collision handling and restored custom actions.');
+  assert.ok(requests.every(r=>['GET','HEAD'].includes(r.method) && !r.url.includes('looks=') && !r.url.includes(custom)));
+  console.log('Character studio passed · fixed preset counts, temporary previews, bilingual search, random locks, face auditions, shape controls, shared casts, JSON exchange and restored actions.');
   console.log('Preset gallery passed · desktop and mobile, HTTP and file links, filtered page and original actor return after recasting or reload, browser back/forward, both role slots, sports, equipment, scene cutaway, Skills download and zero storage accesses.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{

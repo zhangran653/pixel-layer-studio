@@ -29,26 +29,26 @@ function lightClearing(scene) {
   scene.add(sun, sun.target);
 }
 
-function showcases(motion) {
-  LayerDrafts.restore(new URLSearchParams(location.hash.slice(1)));
+function showcases(motion,characters) {
+  const params=LayerDrafts.previewParams(location);
+  LayerDrafts.restore(params);
   const collections={family:'Family time',play:'After school',work:'Office at camp',morning:'Morning routine',study:'Study time',house:'Afternoon chores',training:'Warm-up',neighbors:'Meeting neighbours',nursery:'Play with baby',music:'Weekend rehearsal',outdoors:'Going out',office:'Developer’s workday',shop:'Market opening',trip:'Guided outing',manuscript:'Writing in the old town',moon:'Moonlit star chart',orbit:'Spaceport inspection',airstrip:'Airfield duty'};
   const choices = new Map();
   const register = (key, label, score) =>
-    choices.set(key, { label, plan: motion.compile(score) });
+    choices.set(key, { label, plan: motion.compile(score,characters) });
   register('greet', LayerLocale.name('actions',motion.actions.get('highfive')), {
     version: 1,
     loop: true,
     steps: [{ action: 'highfive', actors: ['child', 'mother'] }]
   });
   for (const [key, label] of Object.entries(motion.presetLabels)) register(key, LayerLocale.text(label,collections[key] || label), motion.presets[key]);
-  const params=new URLSearchParams(location.search);
   const scene=PinePresets.scenes.get(params.get('scene'));
   if(scene) register('studio',LayerLocale.name('scenes',scene),scene.score);
   else {
-    const clip=motion.actions.get(params.get('action')), actor=PinePresets.person(params.get('actor'));
+    const clip=motion.actions.get(params.get('action')), actor=LayerDrafts.person(params.get('actor'));
     if(clip && PinePresets.compatible(clip,actor)) {
-      const partner=PinePresets.partners(clip,actor).find(p=>p.id===params.get('partner'));
-      const {step}=PinePresets.cast(clip,actor,partner);
+      const {step,cast}=LayerDrafts.action(clip,actor,params.get('partner'));
+      for(const member of cast) characters.set(member.id,member);
       register('studio',LayerLocale.name('actions',clip),{version:1,loop:true,steps:[step]});
     }
   }
@@ -111,11 +111,12 @@ export function startClearing(motion) {
     controls.update();
   }
   home();
-  const cast = createPineCast(THREE, motion, { detail: 'figure' });
+  const characters=new Map(motion.characters);
+  const choices=showcases(motion,characters);
+  const cast = createPineCast(THREE, {...motion,characters}, { detail: 'figure' });
   cast.group.rotation.y = -2.27;
   scene.add(cast.group);
   const castBasis = cast.group.children[0], toEye = new THREE.Vector3(), basisRotation = new THREE.Quaternion();
-  const choices = showcases(motion);
   for (const [value, entry] of choices) select.add(new Option(entry.label, value));
   let plan,
     time = 0,
@@ -150,7 +151,7 @@ export function startClearing(motion) {
     const cue = plan.locate(time);
     id('clip-label').textContent = cue ? LayerLocale.name('actions',cue.clip) : LayerLocale.text('空编排','Empty sequence');
     id('cast-label').textContent = cue
-      ? cue.step.actors.map((key) => LayerLocale.name('people',PinePresets.person(key)?.recipe || motion.characters.get(key))).join(LayerLocale.text('与',' & '))
+      ? cue.step.actors.map((key) => LayerLocale.name('people',LayerDrafts.person(key)?.recipe || characters.get(key))).join(LayerLocale.text('与',' & '))
       : LayerLocale.text('可以在动作工坊添加第一段','Add a first action to this sequence.');
     slider.max = plan.duration || 1;
     slider.value = time;
@@ -223,7 +224,7 @@ export function startClearing(motion) {
       });
       if (flights.size) {
         const basis = cast.group.children[0];
-        const height = Math.max(36, ...plan.score.steps.flatMap(step => step.actors.map(id => motion.characters.get(id).rig.height)));
+        const height = Math.max(36, ...plan.score.steps.flatMap(step => step.actors.map(id => characters.get(id).rig.height)));
         for (const p of flights)
           for (const point of PineWorld.stairs.routeBounds(p, height))
             box.expandByPoint(new THREE.Vector3(...point).applyMatrix4(basis.matrixWorld));
