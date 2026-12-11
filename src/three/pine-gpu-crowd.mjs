@@ -8,17 +8,14 @@ const srgbToLinearLUT = Float32Array.from({ length: 256 }, (_, i) => {
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 });
 
-function parseHexLinear(hex, out = [1, 1, 1]) {
+function packHex18(hex) {
   const clean = typeof hex === 'string' && hex.startsWith('#') ? hex.slice(1) : String(hex || 'ffffff');
   const n = parseInt(clean, 16);
-  if (!Number.isFinite(n)) {
-    out[0] = out[1] = out[2] = 1;
-    return out;
-  }
-  out[0] = srgbToLinearLUT[(n >> 16) & 255];
-  out[1] = srgbToLinearLUT[(n >> 8) & 255];
-  out[2] = srgbToLinearLUT[n & 255];
-  return out;
+  if (!Number.isFinite(n)) return 262143;
+  const r6 = Math.round((((n >> 16) & 255) * 63) / 255);
+  const g6 = Math.round((((n >> 8) & 255) * 63) / 255);
+  const b6 = Math.round(((n & 255) * 63) / 255);
+  return r6 * 4096 + g6 * 64 + b6;
 }
 
 // Token encoding in Uint32 voxel grid:
@@ -288,8 +285,7 @@ function rasterizeAndGreedyMeshPart(density, metersPerUnit, paintFn, partId, out
             );
             out.normals.push(nx3, ny3, nz3);
             out.colors.push(cr, cg, cb);
-            out.parts.push(partId);
-            out.slots.push(slot);
+            out.partSlots.push(partId, slot);
           }
           out.indices.push(
             baseVert, baseVert + 1, baseVert + 2,
@@ -304,7 +300,7 @@ function rasterizeAndGreedyMeshPart(density, metersPerUnit, paintFn, partId, out
 }
 
 function buildGeometryFromParts(THREE, spec) {
-  const out = { positions: [], normals: [], colors: [], parts: [], slots: [], indices: [] };
+  const out = { positions: [], normals: [], colors: [], partSlots: [], indices: [] };
   const density = spec.density ?? 1.25;
   const mpu = spec.metersPerUnit ?? 0.034;
   const partCount = spec.partCount ?? 13;
@@ -320,8 +316,7 @@ function buildGeometryFromParts(THREE, spec) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.positions), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(out.normals), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(out.colors), 3));
-  geo.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(out.parts), 1));
-  geo.setAttribute('aSlot', new THREE.BufferAttribute(new Float32Array(out.slots), 1));
+  geo.setAttribute('aPartSlot', new THREE.BufferAttribute(new Float32Array(out.partSlots), 2));
   geo.computeBoundingSphere();
 
   const pivots3 = [];
@@ -947,17 +942,22 @@ export const PINE_ANIMAL_SPECIES = [
 // ============================================================================
 
 const GPU_RIG_GLSL_COMMON = /* glsl */ `
-attribute float aPart;
-attribute float aSlot;
-attribute vec4 iPoseA; // x=phase, y=gaitAmp, z=headYaw, w=headPitchOrGraze
-attribute vec4 iPoseB; // x=hasUmbrella, y=breathePhase, z=bodyBob, w=leanPitch
-attribute vec3 iCol1;  // slot 1: coat / primary fur
-attribute vec3 iCol2;  // slot 2: pants / secondary fur
-attribute vec3 iCol3;  // slot 3: skin / muzzle
-attribute vec3 iCol4;  // slot 4: hair / mane
-attribute vec3 iCol5;  // slot 5: accent / hat / satchel / umbrella
+attribute vec2 aPartSlot; // x=partId (0..12), y=paletteSlot (0..5)
+attribute vec4 iPoseA;    // x=phase, y=gaitAmp, z=headYaw, w=headPitchOrGraze
+attribute vec4 iPoseB;    // x=hasUmbrella + lean, y=breathePhase, z=bodyBob, w=packedCol5
+attribute vec4 iPal4;     // packed 18-bit RGB colors: x=col1, y=col2, z=col3, w=col4
 uniform vec3 uPivots[13];
 uniform float uRigKind; // 0=walking human, 1=quadruped animal, 2=cyclist+bike, 3=biped bird (flamingo)
+
+vec3 pineUnpackRgb(float packed) {
+  float p = floor(packed + 0.5);
+  float r = floor(p / 4096.0);
+  float rem = p - r * 4096.0;
+  float g = floor(rem / 64.0);
+  float b = rem - g * 64.0;
+  vec3 srgb = clamp(vec3(r, g, b) / 63.0, 0.0, 1.0);
+  return pow(srgb, vec3(2.2));
+}
 
 vec3 pineRotX(vec3 v, float a) {
   float c = cos(a), s = sin(a);
@@ -973,15 +973,15 @@ vec3 pineRotZ(vec3 v, float a) {
 }
 
 void pineEvalPart(in vec3 pos, in vec3 nrm, out vec3 outPos, out vec3 outNrm) {
-  int p = int(aPart + 0.5);
+  int p = int(aPartSlot.x + 0.5);
   float phase = iPoseA.x;
   float amp = iPoseA.y;
   float headYaw = iPoseA.z;
   float headPitch = iPoseA.w;
-  float hasUmb = iPoseB.x;
+  float hasUmb = step(0.5, iPoseB.x);
+  float lean = iPoseB.x - hasUmb;
   float breathe = sin(iPoseB.y) * 0.022;
   float bob = iPoseB.z;
-  float lean = iPoseB.w;
 
   outPos = pos;
   outNrm = nrm;
@@ -1147,13 +1147,14 @@ void pineEvalPart(in vec3 pos, in vec3 nrm, out vec3 outPos, out vec3 outNrm) {
 }
 
 vec3 pineResolvePalette(vec3 shade) {
-  if (aSlot < 0.5) return shade;
-  vec3 tint = aSlot < 1.5 ? iCol1
-            : aSlot < 2.5 ? iCol2
-            : aSlot < 3.5 ? iCol3
-            : aSlot < 4.5 ? iCol4
-            : iCol5;
-  return clamp(tint * shade, 0.0, 1.0);
+  float slot = aPartSlot.y;
+  if (slot < 0.5) return shade;
+  float packed = slot < 1.5 ? iPal4.x
+               : slot < 2.5 ? iPal4.y
+               : slot < 3.5 ? iPal4.z
+               : slot < 4.5 ? iPal4.w
+               : iPoseB.w;
+  return clamp(pineUnpackRgb(packed) * shade, 0.0, 1.0);
 }
 vec4 pineResolvePalette(vec4 shade) {
   return vec4(pineResolvePalette(shade.rgb), shade.a);
@@ -1223,22 +1224,14 @@ function createBatchBucket(THREE, compiled, rigKind, capacity) {
 
   const poseA = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const poseB = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-  const col1 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-  const col2 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-  const col3 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-  const col4 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-  const col5 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  const pal4 = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
 
-  for (const attr of [poseA, poseB, col1, col2, col3, col4, col5]) {
+  for (const attr of [poseA, poseB, pal4]) {
     attr.setUsage(THREE.DynamicDrawUsage);
   }
   geo.setAttribute('iPoseA', poseA);
   geo.setAttribute('iPoseB', poseB);
-  geo.setAttribute('iCol1', col1);
-  geo.setAttribute('iCol2', col2);
-  geo.setAttribute('iCol3', col3);
-  geo.setAttribute('iCol4', col4);
-  geo.setAttribute('iCol5', col5);
+  geo.setAttribute('iPal4', pal4);
 
   const mesh = new THREE.InstancedMesh(geo, material, capacity);
   mesh.customDepthMaterial = depthMaterial;
@@ -1258,11 +1251,7 @@ function createBatchBucket(THREE, compiled, rigKind, capacity) {
     triangleCount: compiled.triangleCount,
     poseA,
     poseB,
-    col1,
-    col2,
-    col3,
-    col4,
-    col5
+    pal4
   };
 }
 
@@ -1281,7 +1270,6 @@ export function createPineGpuCrowd(
 
   const humanBuckets = new Map();
   const animalBuckets = new Map();
-  const rgbScratch = [1, 1, 1];
   let compilesThisFrame = 0;
   let disposed = false;
 
@@ -1347,15 +1335,6 @@ export function createPineGpuCrowd(
     arr[o + 12] = x; arr[o + 13] = y;    arr[o + 14] = z;    arr[o + 15] = 1;
   }
 
-  function writeSlotColor(attr, idx, hex) {
-    parseHexLinear(hex, rgbScratch);
-    const arr = attr.array;
-    const o = idx * 3;
-    arr[o] = rgbScratch[0];
-    arr[o + 1] = rgbScratch[1];
-    arr[o + 2] = rgbScratch[2];
-  }
-
   function pushHuman({
     archetype = 'trench_commuter',
     x = 0,
@@ -1382,20 +1361,20 @@ export function createPineGpuCrowd(
     if (!b || b.count >= b.capacity) return false;
     const i = b.count++;
     writeTransform(b.mesh, i, x, y, z, yaw, scale);
-    const pa = b.poseA.array, pb = b.poseB.array, o4 = i * 4;
+    const pa = b.poseA.array, pb = b.poseB.array, p4 = b.pal4.array, o4 = i * 4;
     pa[o4] = phase;
     pa[o4 + 1] = strideAmp;
     pa[o4 + 2] = headYaw;
     pa[o4 + 3] = headPitch;
-    pb[o4] = hasUmbrella ? 1 : 0;
+    const clampedLean = Math.max(-0.35, Math.min(0.35, lean));
+    pb[o4] = (hasUmbrella ? 1 : 0) + clampedLean;
     pb[o4 + 1] = breathePhase;
     pb[o4 + 2] = bob;
-    pb[o4 + 3] = lean;
-    writeSlotColor(b.col1, i, coatHex);
-    writeSlotColor(b.col2, i, pantsHex);
-    writeSlotColor(b.col3, i, skinHex);
-    writeSlotColor(b.col4, i, hairHex);
-    writeSlotColor(b.col5, i, accentHex);
+    pb[o4 + 3] = packHex18(accentHex);
+    p4[o4] = packHex18(coatHex);
+    p4[o4 + 1] = packHex18(pantsHex);
+    p4[o4 + 2] = packHex18(skinHex);
+    p4[o4 + 3] = packHex18(hairHex);
     return true;
   }
 
@@ -1422,7 +1401,7 @@ export function createPineGpuCrowd(
     if (!b || b.count >= b.capacity) return false;
     const i = b.count++;
     writeTransform(b.mesh, i, x, y, z, yaw, scale);
-    const pa = b.poseA.array, pb = b.poseB.array, o4 = i * 4;
+    const pa = b.poseA.array, pb = b.poseB.array, p4 = b.pal4.array, o4 = i * 4;
     pa[o4] = phase;
     pa[o4 + 1] = gaitAmp;
     pa[o4 + 2] = headYaw;
@@ -1430,12 +1409,11 @@ export function createPineGpuCrowd(
     pb[o4] = 0;
     pb[o4 + 1] = breathePhase;
     pb[o4 + 2] = bob;
-    pb[o4 + 3] = 0;
-    writeSlotColor(b.col1, i, coatHex);
-    writeSlotColor(b.col2, i, subHex);
-    writeSlotColor(b.col3, i, subHex);
-    writeSlotColor(b.col4, i, hairHex);
-    writeSlotColor(b.col5, i, accentHex);
+    pb[o4 + 3] = packHex18(accentHex);
+    p4[o4] = packHex18(coatHex);
+    p4[o4 + 1] = packHex18(subHex);
+    p4[o4 + 2] = packHex18(subHex);
+    p4[o4 + 3] = packHex18(hairHex);
     return true;
   }
 
@@ -1455,17 +1433,9 @@ export function createPineGpuCrowd(
     b.mesh.visible = b.count > 0;
     if (b.count === 0) return 0;
     markAttrDirty(b.mesh.instanceMatrix, b.count * 16);
-    for (const [attr, stride] of [
-      [b.poseA, 4],
-      [b.poseB, 4],
-      [b.col1, 3],
-      [b.col2, 3],
-      [b.col3, 3],
-      [b.col4, 3],
-      [b.col5, 3]
-    ]) {
-      markAttrDirty(attr, b.count * stride);
-    }
+    markAttrDirty(b.poseA, b.count * 4);
+    markAttrDirty(b.poseB, b.count * 4);
+    markAttrDirty(b.pal4, b.count * 4);
     return b.count;
   }
 
