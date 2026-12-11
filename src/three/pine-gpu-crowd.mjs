@@ -1155,6 +1155,9 @@ vec3 pineResolvePalette(vec3 shade) {
             : iCol5;
   return clamp(tint * shade, 0.0, 1.0);
 }
+vec4 pineResolvePalette(vec4 shade) {
+  return vec4(pineResolvePalette(shade.rgb), shade.a);
+}
 `;
 
 function createArticulatedMaterialPair(THREE, pivots, rigKind) {
@@ -1173,9 +1176,7 @@ function createArticulatedMaterialPair(THREE, pivots, rigKind) {
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
-#if defined( USE_COLOR_ALPHA )
-  vColor.rgb = pineResolvePalette( vColor.rgb );
-#elif defined( USE_COLOR )
+#if defined( USE_COLOR_ALPHA ) || defined( USE_COLOR )
   vColor = pineResolvePalette( vColor );
 #endif`
       )
