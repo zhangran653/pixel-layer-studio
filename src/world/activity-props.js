@@ -179,7 +179,10 @@ const activityProps = (() => {
           ? color
           : 0
       );
-    const line = (a, c, r, color) => b.link(scaled(a), scaled(c), r * s, r * s, 1, () => color);
+    const line = (a, c, r, color) =>
+      b.link(scaled(a), scaled(c), r * s, r * s, 1, typeof color === 'function' ? color : () => color);
+    const taper = (a, c, r0, r1, color) =>
+      b.link(scaled(a), scaled(c), r0 * s, r1 * s, 1, typeof color === 'function' ? color : () => color);
     const oval = (center, radii, ink, power = 2) =>
       b.blob(
         ...scaled(center),
@@ -187,7 +190,7 @@ const activityProps = (() => {
         typeof ink === 'function' ? (x, y, z) => ink(x / s, y / s, z / s) : ink,
         power
       );
-    painter({ box, line, oval, k, item, cell: 1 / (s * (b.density || 1)) });
+    painter({ box, line, taper, oval, k, item, part: (id) => b.part?.(id), cell: 1 / (s * (b.density || 1)) });
     if (item.seal) {
       const [x,y,z]=item.seal;
       box([x,y,z+.06],[.65,.62,.16],k.bookCover);

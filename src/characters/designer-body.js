@@ -1449,11 +1449,16 @@ const pineDesignerBody = (() => {
         const side = i ? 1 : -1,
           foot = pose.feet[i],
           { hip, knee } = pose.legs[i];
+        const thighPart = side > 0 ? 7 : 9;
+        const shinPart = side > 0 ? 8 : 10;
         const bend = tailored ? jointCompression(hip, knee, foot) : 0;
-        const thighLink = softContours ? contouredLink(b, pose.torso, limbContours.thigh,
+        const rawThighLink = softContours ? contouredLink(b, pose.torso, limbContours.thigh,
           wholeFigure && { k, side, tailored, bend, garment, anatomy, paintedBody, thighRadius:thigh, kneeRadius, end: knee, base: recipe.base, region: 'thigh', seated, style: parts.bottom }) : b.link;
-        const shinLink = softContours ? contouredLink(b, pose.torso, limbContours.shin,
+        const rawShinLink = softContours ? contouredLink(b, pose.torso, limbContours.shin,
           wholeFigure && { k, side, tailored, bend, garment, anatomy, paintedBody, kneeRadius, end: foot, base: recipe.base, region: 'shin', style: parts.bottom }) : b.link;
+        const thighLink = (...args) => { b.part?.(thighPart); return rawThighLink(...args); };
+        const shinLink = (...args) => { b.part?.(shinPart); return rawShinLink(...args); };
+        b.part?.(thighPart);
         if (collectionBottom && !skirt) {
           pineEverydayStyles.pants(
             parts.bottom,
@@ -1498,6 +1503,7 @@ const pineDesignerBody = (() => {
           const outward = [pose.torso[1], pose.torso[5], pose.torso[9]];
           const pocket = (t, offset) =>
             hip.map((v, j) => v + t * (knee[j] - v) + side * outward[j] * thigh * offset);
+          b.part?.(thighPart);
           b.link(pocket(0.33, 0.9), pocket(0.61, 0.88), 0.58 * thigh, 0.55 * thigh, 0.66, (t, u) =>
             t > 0.83 || u < -0.35 * thigh ? k.bottomShade : k.bottom
           );
@@ -1542,6 +1548,7 @@ const pineDesignerBody = (() => {
           floor = z - ankle;
         const dx = knee[0] - x,
           dz = knee[2] - z;
+        b.part?.(shinPart);
         const anklePose = pixelStructure && seated ? studioRig.seatedAnkle(rig, pose, i) : null;
         const forward = anklePose || pose.footYaw ? 1 : 1 - 2 * clamp((dx / (Math.hypot(dx, dz) || 1) - 0.7) / 0.29, 0, 1);
         const toe = shoeX * 0.25 * forward,
@@ -1687,7 +1694,7 @@ const pineDesignerBody = (() => {
           return u < -0.46 * s ? k.shoeShade : k.shoes;
         });
       }
-      if (skirt) drawSkirt(pose, b, k, thigh, kneeRadius);
+      if (skirt) { b.part?.(0); drawSkirt(pose, b, k, thigh, kneeRadius); }
     }
     function drawArms(pose, b, k) {
       const seated = floorLoad(pose);
@@ -1699,11 +1706,16 @@ const pineDesignerBody = (() => {
       b.frame(null);
       for (const arm of pose.arms) {
         const {side, shoulder, elbow, wrist, hand}=arm;
+        const upperPart = side > 0 ? 3 : 5;
+        const forePart = side > 0 ? 4 : 6;
         const bend = tailored ? jointCompression(shoulder, elbow, wrist) : 0;
-        const upperLink = softContours ? contouredLink(b, pose.torso, limbContours.upperArm,
+        const rawUpperLink = softContours ? contouredLink(b, pose.torso, limbContours.upperArm,
           wholeFigure && { k, side, tailored, bend, garment, anatomy, paintedBody, end: elbow, base: recipe.base, region: 'upperArm', style: parts.top }) : b.link;
-        const foreLink = softContours ? contouredLink(b, pose.torso, limbContours.forearm,
+        const rawForeLink = softContours ? contouredLink(b, pose.torso, limbContours.forearm,
           wholeFigure && { k, side, tailored, bend, garment, anatomy, paintedBody, end: wrist, base: recipe.base, region: 'forearm', style: parts.top }) : b.link;
+        const upperLink = (...args) => { b.part?.(upperPart); return rawUpperLink(...args); };
+        const foreLink = (...args) => { b.part?.(forePart); return rawForeLink(...args); };
+        b.part?.(upperPart);
         if (seasonalTop) {
           const cloth=fore=>(t,u,v)=>pineSeasonalWardrobe.sleeve(parts.top,t,u,v,side,fore?cuff:elbowR,fore,k);
           const upperPaint=cloth(false), lowerPaint=cloth(true);
@@ -1802,6 +1814,7 @@ const pineDesignerBody = (() => {
             t > 0.77 ? (jacket ? k.topStitch : k.topShade) : side * v < -0.69 * s ? k.topShade : k.top
           );
         }
+        b.part?.(forePart);
         if (parts.wrist && side === 1) pineWorkshopWear.wristwear(parts.wrist, b, k, { elbow, wrist }, cuff);
         if (wholeFigure) {
           pineFigurePaint.hand(b, k, pose.torso, side, wrist, hand, palm * (tailored ? 1.10 : 1), infant, tailored, paintedBody, arm.thumb);
@@ -1825,6 +1838,7 @@ const pineDesignerBody = (() => {
       }
     }
     function drawTorso(pose, b, k) {
+      b.part?.(1);
       b.frame(pose.torso);
       const seated = floorLoad(pose);
       // A continuous robe carries its skirt fabric across the pelvis, including
@@ -1932,6 +1946,7 @@ const pineDesignerBody = (() => {
         if (t < 0.14 && a > 0.18 && Math.floor(a * 14) % 2 === 0) return k.topShade;
         return u < -0.62 ? k.topShade : k.top;
       }
+      b.part?.(0);
       if (pose.pelvis) b.frame(pose.pelvis);
       if (seated) {
         paint.infantSeat(b, k, pose, rig, hipThickness, hipHalf, hipHeight, seated);
@@ -1953,6 +1968,7 @@ const pineDesignerBody = (() => {
               : k.bottom,
         2.7
       );
+      b.part?.(1);
       if (pose.pelvis) b.frame(pose.torso);
       function paintedPanel(u, v, t, hemRise) {
         if (wholeFigure && t < waistline + hemRise) {
@@ -2629,6 +2645,7 @@ const pineDesignerBody = (() => {
         });
     }
     function drawHead(pose, b, k, bare = false) {
+      b.part?.(2);
       b.frame(pose.head);
       const { x: cx, z: cz, rx, ry, rz } = fit;
       const blink = clamp(pose.blink || 0, 0, 1),
@@ -3662,6 +3679,7 @@ const pineDesignerBody = (() => {
       b.frame(null);
     }
     function drawMovingNeck(pose, b, k) {
+      b.part?.(1);
       // Loft from a torso-bound collar to a skull-bound upper ring. The collar remains
       // planted while the throat and nape follow the upper cervical joint independently.
       const a = studioRig.point(pose.torso, collar),
@@ -3822,6 +3840,7 @@ const pineDesignerBody = (() => {
         drawArms(pose, brush, ink);
         drawHead(pose, brush, ink);
         if (parts.implement && !pose.props?.length && !pose.bottle?.held) {
+          brush.part?.(6);
           const id = parts.implement,
             scale = rig.height / 50;
           const flatBook = tailored && (id === 'clipboard' || id === 'notebook');
@@ -3832,6 +3851,7 @@ const pineDesignerBody = (() => {
             flatBook ? 0.43 : 0, 0, flatBook ? 1.39 : 0);
           studioProps.paint({ props: [item] }, brush, ink);
         }
+        brush.part?.(0);
       }
     };
     if (fittedJaw) {

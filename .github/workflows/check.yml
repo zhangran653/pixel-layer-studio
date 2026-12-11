@@ -22,6 +22,7 @@ jobs:
       - run: node tests/check-skirt.cjs
       - run: node tests/check-world.cjs
       - run: node tests/check-gpu-crowd.cjs
+      - run: node tests/check-figure-baker.cjs
       - run: node tests/check-appearance.cjs
       - run: node tests/check-atelier.cjs
       - run: node tests/check-figure-study.cjs

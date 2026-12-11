@@ -41,9 +41,21 @@ const PineWorld = (() => {
     ivory: 'f9f5eb',
     espresso: '2e2420',
     fawn: 'c98349',
+    fawnLight: 'dfa064',
+    fawnShade: '9f5f31',
     chestnut: '8e4d2d',
+    chestnutLight: 'b36942',
+    chestnutShade: '62321b',
+    woolShade: 'ddd5c2',
     coral: 'e57d72',
-    slate: '6d777d'
+    coralLight: 'f4a59a',
+    coralShade: 'bf5751',
+    slate: '6d777d',
+    slateLight: '8b959b',
+    slateShade: '4c555b',
+    earPink: 'd9958d',
+    goldEye: 'e0a83e',
+    glintWhite: 'ffffff'
   };
   const materials = Object.fromEntries(
     Object.entries(worldColors).map(([key, value]) => ['world_' + key, value])

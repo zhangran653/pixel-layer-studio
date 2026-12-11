@@ -88,10 +88,12 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
     link(onGrip(1.12,-.08), onGrip(.46,-.94), .74*scale, .53*scale, 1, () => ink.skin);
   }
 
-  function samplePose(pose, density, nx, ny, nz, ox, oy, oz, faceDetail) {
+  function samplePose(pose, density, nx, ny, nz, ox, oy, oz, faceDetail, trackParts = false) {
     const pitch = nx * ny;
     let frame = null;
     const cells = new MaterialGrid(pitch * nz);
+    const parts = trackParts ? new Uint8Array(pitch * nz) : null;
+    let activePart = 0;
     const visited = [nx, ny, nz, 0, 0, 0];
     const xs = Float64Array.from({ length: nx }, (_, x) => ox + (x + .5 - nx / 2) / density);
     const ys = Float64Array.from({ length: ny }, (_, y) => oy + (y + .5 - ny / 2) / density);
@@ -107,6 +109,23 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
       visited[3] = Math.max(visited[3], right);
       visited[4] = Math.max(visited[4], bottom);
       visited[5] = Math.max(visited[5], high);
+      if (parts) {
+        const partId = activePart;
+        for (let z=low;z<high;z++) {
+          const pz=zs[z];
+          for (let y=top;y<bottom;y++) {
+            const py=ys[y], row=z*pitch+y*nx;
+            for (let x=left;x<right;x++) {
+              const color=paint(xs[x],py,pz);
+              if (color) {
+                cells[row+x]=color;
+                parts[row+x]=partId;
+              }
+            }
+          }
+        }
+        return;
+      }
       for (let z=low;z<high;z++) {
         const pz=zs[z];
         for (let y=top;y<bottom;y++) {
@@ -159,7 +178,7 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
           return color(t, u, v, w);
         });
     }
-    const brush = {density, faceDetail, smallMouthOffset, frame(transform) {frame=transform;}, stamp, blob, link};
+    const brush = {density, faceDetail, smallMouthOffset, frame(transform) {frame=transform;}, part(id) {activePart=id;}, stamp, blob, link};
     art.paint(pose, brush, ink);
     frame = null;
     if (!art.structureOnly) {
@@ -212,19 +231,19 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
         }
       }
     }
-    const model = { colors, sheets: [], bounds };
+    const model = parts ? { colors, parts, sheets: [], bounds } : { colors, sheets: [], bounds };
     if (smallLipCells.length) model.smallMouth = {
       maxScale:art.smallMouthScale, head:pose.head, cells:Uint32Array.from(smallLipCells), color:swatches[ink.upperLip][24]
     };
     return model;
   }
 
-  function makePose(pose) {
-    return samplePose(pose, density, nx, ny, nz, 0, 0, 0, false);
+  function makePose(pose, opts = null) {
+    return samplePose(pose, density, nx, ny, nz, 0, 0, 0, false, Boolean(opts?.trackParts));
   }
   // Use the painted bounds of the current pose, including props crossing the body.
   // Upper and lower grids meet at exactly the same world-space height.
-  function refineBand(pose, model, from, to, desired, limit, upper) {
+  function refineBand(pose, model, from, to, desired, limit, upper, trackParts = false) {
     const b = model.bounds, plane = nx * ny;
     let left = nx, right = 0, lowY = ny, highY = 0;
     for (let z = from; z < to; z++) {
@@ -262,16 +281,18 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
     const x = (Math.floor(xMin * d) + w / 2) / d, y = (Math.floor(yMin * d) + h / 2) / d;
     const z = upper ? from / density : to / density - layers / d;
     // Read two neighbors past each join so the lighting continues across it.
-    const fine = samplePose(pose, d, w, h, layers + halo, x, y, z - 2 / d, true);
+    const fine = samplePose(pose, d, w, h, layers + halo, x, y, z - 2 / d, true, trackParts);
     fine.colors = fine.colors.subarray(2 * w * h, (layers + 2) * w * h);
+    if (fine.parts) fine.parts = fine.parts.subarray(2 * w * h, (layers + 2) * w * h);
     fine.bounds[2] = Math.max(0, fine.bounds[2] - 2);
     fine.bounds[5] = Math.min(layers, fine.bounds[5] - 2);
     if (fine.bounds[2] >= fine.bounds[5]) return null;
     return { x, y, z, body: createSliceProjector(w, h, layers, d), model: fine };
   }
 
-  function faceLayers(pose, model, height, desiredDensity, bodyDensity = 0, close = false) {
+  function faceLayers(pose, model, height, desiredDensity, bodyDensity = 0, close = false, opts = null) {
     const b = model.bounds, plane = nx * ny;
+    const trackParts = Boolean(opts?.trackParts || model?.parts);
     if (art.portraitFloor) height = Math.min(height, art.portraitFloor(pose));
     // A detached modeling head has no neck/body band. Include the underside of
     // the mandible in the refined volume instead of leaving one coarse slice.
@@ -279,9 +300,9 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
     if (cut >= b[5]) return null;
     const magnified = close && art.illustratedPortrait;
     const upper = refineBand(pose, model, cut, b[5], magnified ? desiredDensity * 1.5 : desiredDensity,
-      magnified ? 1152000 : 480000, true);
+      magnified ? 1152000 : 480000, true, trackParts);
     const lower = bodyDensity > density
-      ? refineBand(pose, model, Math.max(0, b[2] - 2), cut, bodyDensity, 800000, false) : null;
+      ? refineBand(pose, model, Math.max(0, b[2] - 2), cut, bodyDensity, 800000, false, trackParts) : null;
     if (!upper && !lower) return null;
     function standardBand(from, to) {
       return {
@@ -289,6 +310,7 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
         body: createSliceProjector(nx, ny, to - from, density),
         model: {
           colors: model.colors.subarray(plane * from, plane * to),
+          ...(model.parts ? { parts: model.parts.subarray(plane * from, plane * to) } : {}),
           smallMouth:model.smallMouth,
           bounds: [b[0], b[1], clamp(b[2] - from, 0, to - from), b[3], b[4], Math.min(to, b[5]) - from],
           sheets: []
