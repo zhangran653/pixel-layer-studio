@@ -1,41 +1,27 @@
-// WebGL2 GPU Articulated Crowd, Real-Action Motion Atlas, Semantic Re-Dyeing & Pixel Prop Renderer
-// for PLSF v2 "figure" detail packs.
-// - Lazily decodes genuine pixel-layer-studio figure-mode meshes on demand and evicts idle GPU buckets (LRU)
-//   so walking indefinitely through a streaming world keeps VRAM strictly bounded.
-// - Plays real studio actions (walk, run, jump, dance, swim, parent+baby cradle/peekaboo, 2-person highfive/chat/selfie)
-//   via a single WebGL2 RGBA32F DataTexture motion atlas using quaternion nlerp skinning in the vertex shader.
-// - Re-dyes clothing & hair across 4 semantic slots (top, bottom, hair, accent) with luminance-preserving cloth folds
-//   while keeping sculpted faces/eyes/lips/skin (slot 0) 100% authentic.
+// WebGL2 GPU Soft-Sculpted Figurine Crowd, Real-Action Motion Atlas, Semantic Re-Dyeing & Pixel Prop Renderer
+// for PLSF v3 packs:
+// - Reconstructs Taubin-smoothed watertight surfaces with continuous area-weighted vertex normals,
+//   contrast-gated smooth color blending (silky skin/cloth gradients + razor-sharp eyes/lips), and 3D baked AO.
+// - Renders with Soft Clay / Miniature Figurine wrapped-diffuse lighting + warm terminator glow + velvet Fresnel rim.
+// - Plays 41 real pixel-layer-studio actions via WebGL2 RGBA32F DataTexture motion atlas + LRU bucket eviction.
 // - Strictly <= 11 WebGL2 vertex attribute slots (position, normal, color, instanceMatrix[4], aPartDye, iPoseA, iPoseB, iDye).
-import { decodePlsfPack } from './pine-figure-baker.mjs';
+import { FACE_CORNERS, decodePlsfPack } from './pine-figure-baker.mjs';
 
 const LINEAR16 = Uint16Array.from({ length: 256 }, (_, i) => {
   const s = i / 255;
   return Math.round(65535 * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
 });
 
-/**
- * Pack '#rrggbb' into a 21-bit integer (7 bits/channel, 0..2,097,151) exact in IEEE-754 float32.
- * Returns 0 when hex is empty/null (meaning "preserve original baked color").
- */
 export function packHexRgb21(hex) {
   if (!hex || hex.length < 7) return 0;
   const r = Math.min(127, parseInt(hex.slice(1, 3), 16) >> 1);
   const g = Math.min(127, parseInt(hex.slice(3, 5), 16) >> 1);
   const b = Math.min(127, parseInt(hex.slice(5, 7), 16) >> 1);
-  // Guarantee non-zero if a valid color was supplied (even pure black -> 1)
   return Math.max(1, (r << 14) | (g << 7) | b);
 }
 
-/**
- * Build a Three.js RGBA FloatType DataTexture from a decoded PLSF v2 motionAtlas.
- * Layout: width = framesPerClip * 12 * 2 texels, height = clipCount rows.
- *   texel (col)     = (dPosX, dPosY, dPosZ, 0) normalized by sourceRigHeight
- *   texel (col + 1) = (qx, qy, qz, qw) unit quaternion in Three.js coordinates
- */
 export function buildMotionAtlasTexture(THREE, motionAtlas) {
   if (!motionAtlas || motionAtlas.clipCount <= 0 || motionAtlas.framesPerClip <= 0) {
-    // 1x1 dummy identity texture so shader uniform is always valid
     const dummy = new Float32Array([0, 0, 0, 0]);
     const tex = new THREE.DataTexture(dummy, 1, 1, THREE.RGBAFormat, THREE.FloatType);
     tex.minFilter = THREE.NearestFilter;
@@ -78,127 +64,260 @@ export function buildMotionAtlasTexture(THREE, motionAtlas) {
 }
 
 /**
- * Decode a single PLSF v2 entry into a ready-to-render Three.js BufferGeometry
- * in right-handed Three coordinates (+X left, +Y up, +Z forward), plus per-slot base luminance.
+ * Decode a PLSF v3 entry into a smooth-sculpted indexed Three.js BufferGeometry with:
+ * - Taubin-smoothed shared vertex positions (zero 90-degree LEGO staircase silhouettes)
+ * - Continuous area-weighted smooth normals (zero flat cubic lighting jumps)
+ * - Contrast-gated vertex color blending (silky skin/cloth/fur gradients + crisp eyes/lips/seams)
+ * - Pre-baked 3D voxel hemisphere ambient occlusion (warm contact depth in creases)
  */
 export function buildPlsfBufferGeometry(THREE, entry) {
-  let totalQuads = 0;
-  for (const l of entry.layers) totalQuads += l.quadCount;
-
-  const vertCount = totalQuads * 4;
-  const positions = new Float32Array(vertCount * 3);
-  const normals = new Int8Array(vertCount * 3);
-  const colors = new Uint16Array(vertCount * 3);
-  const partDye = new Float32Array(vertCount);
-  const indices = vertCount > 65535 ? new Uint32Array(totalQuads * 6) : new Uint16Array(totalQuads * 6);
-
   const mpu = entry.metersPerUnit;
   const pal = entry.paletteRgb;
-  const origin = [0, 0, 0];
-  const pPine = [0, 0, 0];
-  const nPine = [0, 0, 0];
-
   const lumaSum = [0, 0, 0, 0, 0, 0];
   const lumaCnt = [0, 0, 0, 0, 0, 0];
 
-  let quadCursor = 0;
-  for (const layer of entry.layers) {
-    const d = layer.density;
-    origin[0] = layer.nx / 2 - layer.ox * d;
-    origin[1] = layer.ny / 2 - layer.oy * d;
-    origin[2] = -layer.oz * d;
-    const invD = mpu / d;
+  const posOut = [];
+  const nrmOut = [];
+  const colOut = [];
+  const pdOut = [];
+  const idxOut = [];
 
+  for (const layer of entry.layers) {
     const {
-      axisDirPart,
-      dyeSlot: dyePlane,
-      planeLo,
-      planeHi,
-      uLo,
-      uHi,
-      vLo,
-      vHi,
-      wLo,
-      wHi,
-      hLo,
-      hHi,
-      colorLo,
-      colorHi,
-      quadCount
+      nx, ny, nz, density: d, ox, oy, oz,
+      surfVoxelCount: S, vertCount: V, softArch,
+      faceMask, svXLo, svXHi, svYLo, svYHi, svZLo, svZHi,
+      svPartDye, svColorLo, svColorHi, dVx, dVy, dVz, ao
     } = layer;
 
-    for (let f = 0; f < quadCount; f++, quadCursor++) {
-      const adp = axisDirPart[f];
-      const axis = adp & 3;
-      const front = (adp & 4) !== 0;
-      const partId = (adp >>> 4) & 15;
-      const slot = dyePlane ? dyePlane[f] & 7 : 0;
-      const packedPartDye = partId + slot * 16;
-      const u = (axis + 1) % 3;
-      const v = (axis + 2) % 3;
+    if (S === 0 || V === 0) continue;
 
-      const plane = planeHi ? planeLo[f] | (planeHi[f] << 8) : planeLo[f];
-      const uVal = uHi ? uLo[f] | (uHi[f] << 8) : uLo[f];
-      const vVal = vHi ? vLo[f] | (vHi[f] << 8) : vLo[f];
-      const wVal = wHi ? wLo[f] | (wHi[f] << 8) : wLo[f];
-      const hVal = hHi ? hLo[f] | (hHi[f] << 8) : hLo[f];
-      const ci = colorHi ? colorLo[f] | (colorHi[f] << 8) : colorLo[f];
+    const origX = nx / 2 - ox * d;
+    const origY = ny / 2 - oy * d;
+    const origZ = -oz * d;
+    const invD = mpu / d;
 
-      const planeCoord = (plane - origin[axis]) * invD;
-      const loU = (uVal - origin[u]) * invD;
-      const hiU = loU + wVal * invD;
-      const loV = (vVal - origin[v]) * invD;
-      const hiV = loV + hVal * invD;
+    // 1. Deterministically assign corner vertex IDs (exact mirror of baker order) & count quads
+    const strideV1 = nx + 1;
+    const strideV2 = (nx + 1) * (ny + 1);
+    const gridV = new Int32Array((nx + 1) * (ny + 1) * (nz + 1)).fill(-1);
+    const px3 = new Float32Array(V);
+    const py3 = new Float32Array(V);
+    const pz3 = new Float32Array(V);
+    let nextV = 0;
 
-      nPine[0] = 0;
-      nPine[1] = 0;
-      nPine[2] = 0;
-      nPine[axis] = front ? 127 : -127;
-      const nx3 = nPine[1];
-      const ny3 = nPine[2];
-      const nz3 = nPine[0];
+    let totalFaces = 0;
+    for (let s = 0; s < S; s++) {
+      let m = faceMask[s];
+      while (m) { totalFaces++; m &= m - 1; }
+    }
 
+    const qV = new Int32Array(totalFaces * 4);
+    const qR = new Uint8Array(totalFaces);
+    const qG = new Uint8Array(totalFaces);
+    const qB = new Uint8Array(totalFaces);
+    const qPD = new Uint8Array(totalFaces);
+    const qFNx = softArch ? new Float32Array(totalFaces) : null;
+    const qFNy = softArch ? new Float32Array(totalFaces) : null;
+    const qFNz = softArch ? new Float32Array(totalFaces) : null;
+    const vDeg = new Uint16Array(V);
+
+    let qIdx = 0;
+    const inv254 = 1 / 254;
+    for (let s = 0; s < S; s++) {
+      const mask = faceMask[s];
+      if (!mask) continue;
+      const x = svXHi ? svXLo[s] | (svXHi[s] << 8) : svXLo[s];
+      const y = svYHi ? svYLo[s] | (svYHi[s] << 8) : svYLo[s];
+      const z = svZHi ? svZLo[s] | (svZHi[s] << 8) : svZLo[s];
+      const pd = svPartDye[s];
+      const slot = (pd >>> 4) & 7;
+      const ci = svColorHi ? svColorLo[s] | (svColorHi[s] << 8) : svColorLo[s];
       const cBase = ci * 3;
-      const r8 = pal[cBase];
-      const g8 = pal[cBase + 1];
-      const b8 = pal[cBase + 2];
-      const cr = LINEAR16[r8];
-      const cg = LINEAR16[g8];
-      const cb = LINEAR16[b8];
+      const r8 = pal[cBase], g8 = pal[cBase + 1], b8 = pal[cBase + 2];
 
       if (slot >= 1 && slot <= 4) {
-        const weight = wVal * hVal;
-        lumaSum[slot] += ((0.299 * r8 + 0.587 * g8 + 0.114 * b8) / 255) * weight;
-        lumaCnt[slot] += weight;
+        lumaSum[slot] += (0.299 * r8 + 0.587 * g8 + 0.114 * b8) / 255;
+        lumaCnt[slot] += 1;
       }
 
-      const baseV = quadCursor * 4;
-      for (let corner = 0; corner < 4; corner++) {
-        pPine[axis] = planeCoord;
-        pPine[u] = corner === 2 || corner === (front ? 1 : 3) ? hiU : loU;
-        pPine[v] = corner === 2 || corner === (front ? 3 : 1) ? hiV : loV;
-        const vi = baseV + corner;
-        const k3 = vi * 3;
-        positions[k3] = pPine[1];
-        positions[k3 + 1] = pPine[2];
-        positions[k3 + 2] = pPine[0];
-        normals[k3] = nx3;
-        normals[k3 + 1] = ny3;
-        normals[k3 + 2] = nz3;
-        colors[k3] = cr;
-        colors[k3 + 1] = cg;
-        colors[k3 + 2] = cb;
-        partDye[vi] = packedPartDye;
+      for (let f = 0; f < 6; f++) {
+        if ((mask & (1 << f)) === 0) continue;
+        const cs = FACE_CORNERS[f];
+        const qOff = qIdx * 4;
+        for (let c = 0; c < 4; c++) {
+          const cx = x + cs[c][0];
+          const cy = y + cs[c][1];
+          const cz = z + cs[c][2];
+          const k = cx + cy * strideV1 + cz * strideV2;
+          let vid = gridV[k];
+          if (vid < 0) {
+            vid = nextV++;
+            gridV[k] = vid;
+            const gx = cx + dVx[vid] * inv254;
+            const gy = cy + dVy[vid] * inv254;
+            const gz = cz + dVz[vid] * inv254;
+            // Even permutation Pine(X,Y,Z) -> Three(x=Y, y=Z, z=X)
+            px3[vid] = (gy - origY) * invD;
+            py3[vid] = (gz - origZ) * invD;
+            pz3[vid] = (gx - origX) * invD;
+          }
+          qV[qOff + c] = vid;
+          vDeg[vid]++;
+        }
+        qR[qIdx] = r8;
+        qG[qIdx] = g8;
+        qB[qIdx] = b8;
+        qPD[qIdx] = pd;
+        qIdx++;
       }
-      const idxOff = quadCursor * 6;
-      indices[idxOff] = baseV;
-      indices[idxOff + 1] = baseV + 1;
-      indices[idxOff + 2] = baseV + 2;
-      indices[idxOff + 3] = baseV;
-      indices[idxOff + 4] = baseV + 2;
-      indices[idxOff + 5] = baseV + 3;
+    }
+
+    // 2. Accumulate smooth area-weighted vertex normals across smoothed quad positions
+    const nrmX = new Float32Array(V);
+    const nrmY = new Float32Array(V);
+    const nrmZ = new Float32Array(V);
+    for (let q = 0; q < totalFaces; q++) {
+      const qOff = q * 4;
+      const i0 = qV[qOff], i1 = qV[qOff + 1], i2 = qV[qOff + 2], i3 = qV[qOff + 3];
+      const ax = px3[i2] - px3[i0], ay = py3[i2] - py3[i0], az = pz3[i2] - pz3[i0];
+      const bx = px3[i3] - px3[i1], by = py3[i3] - py3[i1], bz = pz3[i3] - pz3[i1];
+      const nxq = ay * bz - az * by;
+      const nyq = az * bx - ax * bz;
+      const nzq = ax * by - ay * bx;
+      nrmX[i0] += nxq; nrmY[i0] += nyq; nrmZ[i0] += nzq;
+      nrmX[i1] += nxq; nrmY[i1] += nyq; nrmZ[i1] += nzq;
+      nrmX[i2] += nxq; nrmY[i2] += nyq; nrmZ[i2] += nzq;
+      nrmX[i3] += nxq; nrmY[i3] += nyq; nrmZ[i3] += nzq;
+      if (qFNx) {
+        const l = Math.hypot(nxq, nyq, nzq) || 1;
+        qFNx[q] = nxq / l; qFNy[q] = nyq / l; qFNz[q] = nzq / l;
+      }
+    }
+    for (let v = 0; v < V; v++) {
+      const l = Math.hypot(nrmX[v], nrmY[v], nrmZ[v]) || 1;
+      nrmX[v] /= l; nrmY[v] /= l; nrmZ[v] /= l;
+    }
+
+    // 3. Build CSR incident face table per corner vertex v (zero object allocations)
+    const vStart = new Int32Array(V + 1);
+    for (let v = 0; v < V; v++) vStart[v + 1] = vStart[v] + vDeg[v];
+    const vCursor = vStart.slice(0, V);
+    const vIncFace = new Int32Array(totalFaces * 4);
+    for (let q = 0; q < totalFaces; q++) {
+      const qOff = q * 4;
+      for (let c = 0; c < 4; c++) {
+        const v = qV[qOff + c];
+        vIncFace[vCursor[v]++] = q;
+      }
+    }
+
+    // 4. Emit deduplicated smooth GPU vertices with contrast-gated color blending + baked 3D AO
+    const qGpuV = new Int32Array(totalFaces * 4);
+    const localKey = new Int32Array(12);
+    const localGpu = new Int32Array(12);
+    const isHuman = entry.kind === 0;
+
+    for (let v = 0; v < V; v++) {
+      const start = vStart[v];
+      const end = vStart[v + 1];
+      if (start === end) continue;
+      const deg = end - start;
+      const aoMul = 0.76 + 0.24 * (ao[v] / 255);
+      const vx = px3[v], vy = py3[v], vz = pz3[v];
+      const snx = nrmX[v], sny = nrmY[v], snz = nrmZ[v];
+      let localCount = 0;
+
+      for (let k = start; k < end; k++) {
+        const f = vIncFace[k];
+        const fPD = qPD[f];
+        const fSlot = (fPD >>> 4) & 7;
+        const fR = qR[f], fG = qG[f], fB = qB[f];
+        const threshold = isHuman && fSlot === 0 ? 66 : softArch ? 52 : 96;
+
+        let sumR = fR, sumG = fG, sumB = fB, cnt = 1;
+        for (let j = start; j < end; j++) {
+          if (j === k) continue;
+          const g = vIncFace[j];
+          if (qPD[g] !== fPD) continue;
+          const diff = Math.abs(qR[g] - fR) + Math.abs(qG[g] - fG) + Math.abs(qB[g] - fB);
+          if (diff <= threshold) {
+            sumR += qR[g]; sumG += qG[g]; sumB += qB[g]; cnt++;
+          }
+        }
+        const br = Math.round(sumR / cnt);
+        const bg = Math.round(sumG / cnt);
+        const bb = Math.round(sumB / cnt);
+
+        let fnx = snx, fny = sny, fnz = snz;
+        let archDirTag = 0;
+        if (softArch && qFNx) {
+          // Architectural wood/iron props keep gentle handcrafted sheen without looking blobby
+          fnx = snx * 0.58 + qFNx[f] * 0.42;
+          fny = sny * 0.58 + qFNy[f] * 0.42;
+          fnz = snz * 0.58 + qFNz[f] * 0.42;
+          const nl = Math.hypot(fnx, fny, fnz) || 1;
+          fnx /= nl; fny /= nl; fnz /= nl;
+          archDirTag = (Math.round((fnx + 1) * 3) << 4) | (Math.round((fny + 1) * 3) << 2) | Math.round((fnz + 1) * 3);
+        }
+
+        // Quantize to 6-bit RGB + partDye for fast deduplication
+        const key = ((br >> 2) << 18) | ((bg >> 2) << 12) | ((bb >> 2) << 6) | (fPD & 63) ^ (archDirTag << 24);
+        let gpuIdx = -1;
+        for (let m = 0; m < localCount; m++) {
+          if (localKey[m] === key) { gpuIdx = localGpu[m]; break; }
+        }
+        if (gpuIdx < 0) {
+          gpuIdx = pdOut.length;
+          posOut.push(vx, vy, vz);
+          nrmOut.push(
+            Math.max(-127, Math.min(127, Math.round(fnx * 127))),
+            Math.max(-127, Math.min(127, Math.round(fny * 127))),
+            Math.max(-127, Math.min(127, Math.round(fnz * 127)))
+          );
+          colOut.push(
+            Math.min(65535, Math.round(LINEAR16[br] * aoMul)),
+            Math.min(65535, Math.round(LINEAR16[bg] * aoMul)),
+            Math.min(65535, Math.round(LINEAR16[bb] * aoMul))
+          );
+          pdOut.push((fPD & 15) + fSlot * 16);
+          if (localCount < 12) {
+            localKey[localCount] = key;
+            localGpu[localCount] = gpuIdx;
+            localCount++;
+          }
+        }
+
+        // Attach gpuIdx to matching corner(s) of face f
+        const qOff = f * 4;
+        for (let c = 0; c < 4; c++) {
+          if (qV[qOff + c] === v) qGpuV[qOff + c] = gpuIdx;
+        }
+      }
+      if (deg > 0) continue;
+    }
+
+    // 5. Emit 2 triangles per smoothed quad using shortest diagonal to prevent saddle pinches
+    for (let q = 0; q < totalFaces; q++) {
+      const qOff = q * 4;
+      const g0 = qGpuV[qOff], g1 = qGpuV[qOff + 1], g2 = qGpuV[qOff + 2], g3 = qGpuV[qOff + 3];
+      const i0 = qV[qOff], i1 = qV[qOff + 1], i2 = qV[qOff + 2], i3 = qV[qOff + 3];
+      const d02 = (px3[i2] - px3[i0]) ** 2 + (py3[i2] - py3[i0]) ** 2 + (pz3[i2] - pz3[i0]) ** 2;
+      const d13 = (px3[i3] - px3[i1]) ** 2 + (py3[i3] - py3[i1]) ** 2 + (pz3[i3] - pz3[i1]) ** 2;
+      if (d02 <= d13) {
+        idxOut.push(g0, g1, g2, g0, g2, g3);
+      } else {
+        idxOut.push(g0, g1, g3, g1, g2, g3);
+      }
     }
   }
+
+  const vertCount = pdOut.length;
+  const positions = Float32Array.from(posOut);
+  const normals = Int8Array.from(nrmOut);
+  const colors = Uint16Array.from(colOut);
+  const partDye = Float32Array.from(pdOut);
+  const indices = vertCount > 65535 ? Uint32Array.from(idxOut) : Uint16Array.from(idxOut);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -214,7 +333,7 @@ export function buildPlsfBufferGeometry(THREE, entry) {
   const dyeBaseLuma = new THREE.Vector4(avg(1), avg(2), avg(3), avg(4));
   const rigScale = entry.rigHeight * mpu;
 
-  return { geometry: geo, pivots, dyeBaseLuma, rigScale, triangleCount: totalQuads * 2 };
+  return { geometry: geo, pivots, dyeBaseLuma, rigScale, triangleCount: idxOut.length / 3 };
 }
 
 const GLSL_KINEMATICS_PREAMBLE = /* glsl */ `
@@ -250,7 +369,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
   int packed = int(aPartDye + 0.5);
   int part = packed - (packed / 16) * 16;
 
-  // Scenery & carried props (uRigKind == 2)
   if (uRigKind == 2) {
     bool isUmbrella = (uRigFlags & 8) != 0;
     bool isWindFoliage = (uRigFlags & 4) != 0;
@@ -268,7 +386,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
     return;
   }
 
-  // Genuine pixel-layer-studio figure-mode human rig (uRigKind == 0)
   if (uRigKind == 0) {
     bool isCyclist = (uRigFlags & 2) != 0;
     if (part == 11) {
@@ -276,7 +393,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
       return;
     }
 
-    // Real Motion Atlas GPU skinning (when iPoseA.x >= -0.5 and atlas available)
     if (!isCyclist && uHasAtlas == 1 && iPoseA.x >= -0.5) {
       int clipIdx = int(iPoseA.x + 0.5);
       float u = fract(iPoseA.y);
@@ -300,7 +416,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
       pos = piv + dPos + pineQuatRot(q, pos - piv);
       nrm = pineQuatRot(q, nrm);
 
-      // Subtle additive head glance for lively awareness
       if (part == 2) {
         float hy = iPoseA.z;
         float hp = iPoseA.w;
@@ -318,7 +433,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
       return;
     }
 
-    // Procedural fallback for cyclists & umbrella rain-walkers (iPoseA.x < -0.5)
     float phase = iPoseA.y;
     float amp = iPoseB.w;
     float headYaw = iPoseA.z;
@@ -333,26 +447,16 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
       if (part == 7 || part == 8) {
         float th = -sin(phase) * 0.24 * amp;
         float sh = max(0.0, cos(phase)) * 0.28 * amp;
-        if (part == 8) {
-          pos = pineRotX(pos - uPivots[8], sh) + uPivots[8];
-          nrm = pineRotX(nrm, sh);
-        }
-        pos = pineRotX(pos - uPivots[7], th) + uPivots[7];
-        nrm = pineRotX(nrm, th);
+        if (part == 8) { pos = pineRotX(pos - uPivots[8], sh) + uPivots[8]; nrm = pineRotX(nrm, sh); }
+        pos = pineRotX(pos - uPivots[7], th) + uPivots[7]; nrm = pineRotX(nrm, th);
       } else if (part == 9 || part == 10) {
         float th = sin(phase) * 0.24 * amp;
         float sh = max(0.0, -cos(phase)) * 0.28 * amp;
-        if (part == 10) {
-          pos = pineRotX(pos - uPivots[10], sh) + uPivots[10];
-          nrm = pineRotX(nrm, sh);
-        }
-        pos = pineRotX(pos - uPivots[9], th) + uPivots[9];
-        nrm = pineRotX(nrm, th);
+        if (part == 10) { pos = pineRotX(pos - uPivots[10], sh) + uPivots[10]; nrm = pineRotX(nrm, sh); }
+        pos = pineRotX(pos - uPivots[9], th) + uPivots[9]; nrm = pineRotX(nrm, th);
       } else if (part == 2) {
-        pos = pineRotX(pos - uPivots[2], headPitch);
-        nrm = pineRotX(nrm, headPitch);
-        pos = pineRotY(pos, headYaw) + uPivots[2];
-        nrm = pineRotY(nrm, headYaw);
+        pos = pineRotX(pos - uPivots[2], headPitch); nrm = pineRotX(nrm, headPitch);
+        pos = pineRotY(pos, headYaw) + uPivots[2]; nrm = pineRotY(nrm, headYaw);
       }
       pos.y += breathY + sin(phase * 2.0) * 0.005 * amp;
       return;
@@ -364,60 +468,38 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
     float torsoLean = lean + abs(stride) * 0.032;
 
     if (part == 2) {
-      pos = pineRotX(pos - uPivots[2], headPitch);
-      nrm = pineRotX(nrm, headPitch);
-      pos = pineRotY(pos, headYaw) + uPivots[2];
-      nrm = pineRotY(nrm, headYaw);
+      pos = pineRotX(pos - uPivots[2], headPitch); nrm = pineRotX(nrm, headPitch);
+      pos = pineRotY(pos, headYaw) + uPivots[2]; nrm = pineRotY(nrm, headYaw);
     } else if (part == 3 || part == 4) {
       float shA = stride * 0.36;
       float elA = -max(0.0, -stride) * 0.24 - 0.05 * amp;
-      if (part == 4) {
-        pos = pineRotX(pos - uPivots[4], elA) + uPivots[4];
-        nrm = pineRotX(nrm, elA);
-      }
-      pos = pineRotX(pos - uPivots[3], shA) + uPivots[3];
-      nrm = pineRotX(nrm, shA);
+      if (part == 4) { pos = pineRotX(pos - uPivots[4], elA) + uPivots[4]; nrm = pineRotX(nrm, elA); }
+      pos = pineRotX(pos - uPivots[3], shA) + uPivots[3]; nrm = pineRotX(nrm, shA);
     } else if (part == 5 || part == 6) {
       float shA = mix(-stride * 0.36, -0.92, hasUmbrella);
       float elA = mix(-max(0.0, stride) * 0.24 - 0.05 * amp, -0.78, hasUmbrella);
-      if (part == 6) {
-        pos = pineRotX(pos - uPivots[6], elA) + uPivots[6];
-        nrm = pineRotX(nrm, elA);
-      }
-      pos = pineRotX(pos - uPivots[5], shA) + uPivots[5];
-      nrm = pineRotX(nrm, shA);
+      if (part == 6) { pos = pineRotX(pos - uPivots[6], elA) + uPivots[6]; nrm = pineRotX(nrm, elA); }
+      pos = pineRotX(pos - uPivots[5], shA) + uPivots[5]; nrm = pineRotX(nrm, shA);
     } else if (part == 7 || part == 8) {
       float thA = -stride * 0.34;
       float knA = max(0.0, -cos(phase)) * amp * 0.36;
-      if (part == 8) {
-        pos = pineRotX(pos - uPivots[8], knA) + uPivots[8];
-        nrm = pineRotX(nrm, knA);
-      }
-      pos = pineRotX(pos - uPivots[7], thA) + uPivots[7];
-      nrm = pineRotX(nrm, thA);
+      if (part == 8) { pos = pineRotX(pos - uPivots[8], knA) + uPivots[8]; nrm = pineRotX(nrm, knA); }
+      pos = pineRotX(pos - uPivots[7], thA) + uPivots[7]; nrm = pineRotX(nrm, thA);
     } else if (part == 9 || part == 10) {
       float thA = stride * 0.34;
       float knA = max(0.0, cos(phase)) * amp * 0.36;
-      if (part == 10) {
-        pos = pineRotX(pos - uPivots[10], knA) + uPivots[10];
-        nrm = pineRotX(nrm, knA);
-      }
-      pos = pineRotX(pos - uPivots[9], thA) + uPivots[9];
-      nrm = pineRotX(nrm, thA);
+      if (part == 10) { pos = pineRotX(pos - uPivots[10], knA) + uPivots[10]; nrm = pineRotX(nrm, knA); }
+      pos = pineRotX(pos - uPivots[9], thA) + uPivots[9]; nrm = pineRotX(nrm, thA);
     }
-
     if (part >= 1 && part <= 6) {
-      pos = pineRotX(pos - uPivots[0], torsoLean);
-      nrm = pineRotX(nrm, torsoLean);
-      pos = pineRotY(pos, torsoTwist) + uPivots[0];
-      nrm = pineRotY(nrm, torsoTwist);
+      pos = pineRotX(pos - uPivots[0], torsoLean); nrm = pineRotX(nrm, torsoLean);
+      pos = pineRotY(pos, torsoTwist) + uPivots[0]; nrm = pineRotY(nrm, torsoTwist);
       pos.y += breathY;
     }
     pos.y += bob;
     return;
   }
 
-  // Quadruped / Biped Animal Forward Kinematics (uRigKind == 1)
   float phase = iPoseA.x;
   float amp = iPoseA.y;
   float headYaw = iPoseA.z;
@@ -430,56 +512,31 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
   float tailWag = sin(breathe * 1.9 + phase) * 0.24;
 
   if (part == 2) {
-    pos = pineRotX(pos - uPivots[2], graze * 0.42);
-    nrm = pineRotX(nrm, graze * 0.42);
-    pos = pineRotY(pos, headYaw) + uPivots[2];
-    nrm = pineRotY(nrm, headYaw);
+    pos = pineRotX(pos - uPivots[2], graze * 0.42); nrm = pineRotX(nrm, graze * 0.42);
+    pos = pineRotY(pos, headYaw) + uPivots[2]; nrm = pineRotY(nrm, headYaw);
   }
   if (part == 1 || part == 2) {
     float neckA = graze * 0.58 + sin(phase * 2.0) * amp * 0.04;
-    pos = pineRotX(pos - uPivots[1], neckA) + uPivots[1];
-    nrm = pineRotX(nrm, neckA);
+    pos = pineRotX(pos - uPivots[1], neckA) + uPivots[1]; nrm = pineRotX(nrm, neckA);
   } else if (part == 3 || part == 4) {
-    float uA = -stride * 0.42;
-    float lA = max(0.0, -cos(phase)) * amp * 0.42;
-    if (part == 4) {
-      pos = pineRotX(pos - uPivots[4], lA) + uPivots[4];
-      nrm = pineRotX(nrm, lA);
-    }
-    pos = pineRotX(pos - uPivots[3], uA) + uPivots[3];
-    nrm = pineRotX(nrm, uA);
+    float uA = -stride * 0.42, lA = max(0.0, -cos(phase)) * amp * 0.42;
+    if (part == 4) { pos = pineRotX(pos - uPivots[4], lA) + uPivots[4]; nrm = pineRotX(nrm, lA); }
+    pos = pineRotX(pos - uPivots[3], uA) + uPivots[3]; nrm = pineRotX(nrm, uA);
   } else if (part == 5 || part == 6) {
-    float uA = stride * 0.42;
-    float lA = max(0.0, cos(phase)) * amp * 0.42;
-    if (part == 6) {
-      pos = pineRotX(pos - uPivots[6], lA) + uPivots[6];
-      nrm = pineRotX(nrm, lA);
-    }
-    pos = pineRotX(pos - uPivots[5], uA) + uPivots[5];
-    nrm = pineRotX(nrm, uA);
+    float uA = stride * 0.42, lA = max(0.0, cos(phase)) * amp * 0.42;
+    if (part == 6) { pos = pineRotX(pos - uPivots[6], lA) + uPivots[6]; nrm = pineRotX(nrm, lA); }
+    pos = pineRotX(pos - uPivots[5], uA) + uPivots[5]; nrm = pineRotX(nrm, uA);
   } else if (!isBiped && (part == 7 || part == 8)) {
-    float uA = stride * 0.42;
-    float lA = max(0.0, cos(phase)) * amp * 0.36;
-    if (part == 8) {
-      pos = pineRotX(pos - uPivots[8], lA) + uPivots[8];
-      nrm = pineRotX(nrm, lA);
-    }
-    pos = pineRotX(pos - uPivots[7], uA) + uPivots[7];
-    nrm = pineRotX(nrm, uA);
+    float uA = stride * 0.42, lA = max(0.0, cos(phase)) * amp * 0.36;
+    if (part == 8) { pos = pineRotX(pos - uPivots[8], lA) + uPivots[8]; nrm = pineRotX(nrm, lA); }
+    pos = pineRotX(pos - uPivots[7], uA) + uPivots[7]; nrm = pineRotX(nrm, uA);
   } else if (!isBiped && (part == 9 || part == 10)) {
-    float uA = -stride * 0.42;
-    float lA = max(0.0, -cos(phase)) * amp * 0.36;
-    if (part == 10) {
-      pos = pineRotX(pos - uPivots[10], lA) + uPivots[10];
-      nrm = pineRotX(nrm, lA);
-    }
-    pos = pineRotX(pos - uPivots[9], uA) + uPivots[9];
-    nrm = pineRotX(nrm, uA);
+    float uA = -stride * 0.42, lA = max(0.0, -cos(phase)) * amp * 0.36;
+    if (part == 10) { pos = pineRotX(pos - uPivots[10], lA) + uPivots[10]; nrm = pineRotX(nrm, lA); }
+    pos = pineRotX(pos - uPivots[9], uA) + uPivots[9]; nrm = pineRotX(nrm, uA);
   } else if (part == 11) {
-    pos = pineRotY(pos - uPivots[11], tailWag) + uPivots[11];
-    nrm = pineRotY(nrm, tailWag);
+    pos = pineRotY(pos - uPivots[11], tailWag) + uPivots[11]; nrm = pineRotY(nrm, tailWag);
   }
-
   if (part <= 2 || part == 11) pos.y += breathY;
   pos.y += bob;
 }
@@ -502,7 +559,6 @@ vec3 pineShadeRgb(vec3 linCol) {
   int dyeSlot = packed / 16;
   float tone = (uRigKind == 0 && iPoseA.x < -0.5) ? 1.0 : max(0.25, iPoseB.w);
 
-  // Umbrella / prop tint via iDye.x
   if (uRigKind == 2) {
     if (iDye.x > 0.5) {
       vec3 tintLin = pow(pineUnpackRgb21(iDye.x), vec3(2.2));
@@ -511,7 +567,6 @@ vec3 pineShadeRgb(vec3 linCol) {
     return linCol * tone;
   }
 
-  // Human 4-slot semantic luminance-preserving cloth/hair re-dyeing (slot 0 = face/skin ALWAYS preserved!)
   if (uRigKind == 0 && dyeSlot >= 1 && dyeSlot <= 4) {
     float targetPack = 0.0;
     float refLuma = 0.45;
@@ -534,6 +589,30 @@ vec3 pineApplyDyeVColor(vec3 c) { return pineShadeRgb(c); }
 vec4 pineApplyDyeVColor(vec4 c) { return vec4(pineShadeRgb(c.rgb), c.a); }
 `;
 
+const GLSL_SOFT_CLAY_LAMBERT = /* glsl */ `
+varying vec3 vViewPosition;
+struct LambertMaterial {
+  vec3 diffuseColor;
+  float specularStrength;
+};
+void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  float rawNL = dot( geometryNormal, directLight.direction );
+  float wrappedNL = clamp( ( rawNL + 0.38 ) / 1.38, 0.0, 1.0 );
+  float softNL = mix( wrappedNL, wrappedNL * wrappedNL, 0.14 );
+  float sssBand = pow( clamp( 1.0 - abs( rawNL ), 0.0, 1.0 ), 2.2 ) * 0.09;
+  vec3 irradiance = ( softNL + sssBand * vec3( 1.08, 0.96, 0.86 ) ) * directLight.color;
+  reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+  float fresnel = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.75 );
+  float rimLight = fresnel * ( 0.09 + 0.14 * saturate( rawNL * 0.5 + 0.5 ) );
+  reflectedLight.indirectDiffuse += rimLight * directLight.color * material.diffuseColor * 0.42;
+}
+void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Lambert
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
+`;
+
 export function createPineFigureMaterials(THREE, pivots, dyeBaseLuma, rigScale, rigKind, rigFlags, atlasInfo) {
   const uniforms = {
     uPivots: { value: pivots },
@@ -547,17 +626,11 @@ export function createPineFigureMaterials(THREE, pivots, dyeBaseLuma, rigScale, 
   };
 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.customProgramCacheKey = () => `pine-figure-v2-${rigKind}-${rigFlags}-${atlasInfo.hasAtlas}`;
+  material.customProgramCacheKey = () => `pine-figure-v3-softclay-${rigKind}-${rigFlags}-${atlasInfo.hasAtlas}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-${GLSL_KINEMATICS_PREAMBLE}
-${GLSL_DYE_PREAMBLE}
-`
-      )
+      .replace('#include <common>', `#include <common>\n${GLSL_KINEMATICS_PREAMBLE}\n${GLSL_DYE_PREAMBLE}\n`)
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
@@ -576,19 +649,18 @@ objectNormal = normalize(pineNrm);
 #endif
 `
       );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_lambert_pars_fragment>',
+      GLSL_SOFT_CLAY_LAMBERT
+    );
   };
 
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  depthMaterial.customProgramCacheKey = () => `pine-figure-depth-v2-${rigKind}-${rigFlags}-${atlasInfo.hasAtlas}`;
+  depthMaterial.customProgramCacheKey = () => `pine-figure-depth-v3-${rigKind}-${rigFlags}-${atlasInfo.hasAtlas}`;
   depthMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-${GLSL_KINEMATICS_PREAMBLE}
-`
-      )
+      .replace('#include <common>', `#include <common>\n${GLSL_KINEMATICS_PREAMBLE}\n`)
       .replace(
         '#include <begin_vertex>',
         `vec3 pinePos = position;
@@ -602,9 +674,6 @@ vec3 transformed = pinePos;
   return { material, depthMaterial };
 }
 
-/**
- * Create a lazy WebGL2 GPU crowd renderer backed by an uncompressed PLSF v2 Uint8Array.
- */
 export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
   const maxPerArchetype = options.maxPerArchetype ?? 48;
   const maxActiveBuckets = options.maxActiveBuckets ?? 26;
@@ -647,13 +716,7 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     geometry.setAttribute('iDye', dye);
 
     const { material, depthMaterial } = createPineFigureMaterials(
-      THREE,
-      pivots,
-      dyeBaseLuma,
-      rigScale,
-      entry.kind,
-      entry.flags,
-      atlasInfo
+      THREE, pivots, dyeBaseLuma, rigScale, entry.kind, entry.flags, atlasInfo
     );
     const mesh = new THREE.InstancedMesh(geometry, material, maxPerArchetype);
     mesh.customDepthMaterial = depthMaterial;
@@ -666,19 +729,8 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     group.add(mesh);
 
     const bucket = {
-      id,
-      entry,
-      mesh,
-      geometry,
-      material,
-      depthMaterial,
-      poseA,
-      poseB,
-      dye,
-      capacity: maxPerArchetype,
-      count: 0,
-      lastUsedFrame: frameSeq,
-      triangleCount
+      id, entry, mesh, geometry, material, depthMaterial,
+      poseA, poseB, dye, capacity: maxPerArchetype, count: 0, lastUsedFrame: frameSeq, triangleCount
     };
     buckets.set(id, bucket);
     return bucket;
@@ -687,38 +739,22 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
   function writeTransform(mesh, idx, x, y, z, yaw, scale) {
     const arr = mesh.instanceMatrix.array;
     const o = idx * 16;
-    const c = Math.cos(yaw) * scale;
-    const s = Math.sin(yaw) * scale;
-    arr[o] = c;
-    arr[o + 1] = 0;
-    arr[o + 2] = -s;
-    arr[o + 3] = 0;
-    arr[o + 4] = 0;
-    arr[o + 5] = scale;
-    arr[o + 6] = 0;
-    arr[o + 7] = 0;
-    arr[o + 8] = s;
-    arr[o + 9] = 0;
-    arr[o + 10] = c;
-    arr[o + 11] = 0;
-    arr[o + 12] = x;
-    arr[o + 13] = y;
-    arr[o + 14] = z;
-    arr[o + 15] = 1;
+    const c = Math.cos(yaw) * scale, s = Math.sin(yaw) * scale;
+    arr[o] = c; arr[o + 1] = 0; arr[o + 2] = -s; arr[o + 3] = 0;
+    arr[o + 4] = 0; arr[o + 5] = scale; arr[o + 6] = 0; arr[o + 7] = 0;
+    arr[o + 8] = s; arr[o + 9] = 0; arr[o + 10] = c; arr[o + 11] = 0;
+    arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
   }
 
   function getClipInfo(clipId) {
     if (!motionAtlas) return null;
     const idx = motionAtlas.clipIndexById.get(clipId);
-    if (idx === undefined) return null;
-    return motionAtlas.clips[idx];
+    return idx === undefined ? null : motionAtlas.clips[idx];
   }
 
   function getArchetypeIds(kind = null) {
     const out = [];
-    for (const e of entries.values()) {
-      if (kind === null || e.kind === kind) out.push(e.id);
-    }
+    for (const e of entries.values()) if (kind === null || e.kind === kind) out.push(e.id);
     return out;
   }
 
@@ -736,24 +772,17 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     const i = b.count++;
     const scale = input.scale ?? 1;
     writeTransform(b.mesh, i, input.x, input.y, input.z, input.yaw, scale);
-
     const o4 = i * 4;
-    const pa = b.poseA.array;
-    const pb = b.poseB.array;
-    const dy = b.dye.array;
+    const pa = b.poseA.array, pb = b.poseB.array, dy = b.dye.array;
 
     const isCyclist = (b.entry.flags & 2) !== 0;
-    let clipIdx = -1;
-    let clipNorm = 0;
+    let clipIdx = -1, clipNorm = 0;
     if (!isCyclist && !input.hasUmbrella && motionAtlas) {
       if (typeof input.clip === 'string') {
         const info = getClipInfo(input.clip);
         if (info) {
           clipIdx = info.index;
-          clipNorm =
-            input.clipNorm !== undefined
-              ? input.clipNorm
-              : ((input.clipTime ?? 0) / Math.max(0.1, info.duration)) % 1;
+          clipNorm = input.clipNorm !== undefined ? input.clipNorm : ((input.clipTime ?? 0) / Math.max(0.1, info.duration)) % 1;
           if (clipNorm < 0) clipNorm += 1;
         }
       } else if (typeof input.clipIndex === 'number' && input.clipIndex >= 0 && input.clipIndex < motionAtlas.clipCount) {
@@ -765,24 +794,13 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     }
 
     if (clipIdx >= 0) {
-      pa[o4] = clipIdx;
-      pa[o4 + 1] = clipNorm;
-      pa[o4 + 2] = input.headYaw ?? 0;
-      pa[o4 + 3] = input.headPitch ?? 0;
-      pb[o4] = 0;
-      pb[o4 + 1] = input.breathePhase ?? 0;
-      pb[o4 + 2] = input.bob ?? 0;
-      pb[o4 + 3] = input.toneScale ?? 1;
+      pa[o4] = clipIdx; pa[o4 + 1] = clipNorm; pa[o4 + 2] = input.headYaw ?? 0; pa[o4 + 3] = input.headPitch ?? 0;
+      pb[o4] = 0; pb[o4 + 1] = input.breathePhase ?? 0; pb[o4 + 2] = input.bob ?? 0; pb[o4 + 3] = input.toneScale ?? 1;
     } else {
-      pa[o4] = -1;
-      pa[o4 + 1] = input.phase ?? 0;
-      pa[o4 + 2] = input.headYaw ?? 0;
-      pa[o4 + 3] = input.headPitch ?? 0;
+      pa[o4] = -1; pa[o4 + 1] = input.phase ?? 0; pa[o4 + 2] = input.headYaw ?? 0; pa[o4 + 3] = input.headPitch ?? 0;
       const clampedLean = Math.max(-0.35, Math.min(0.35, input.lean ?? 0));
-      pb[o4] = (input.hasUmbrella ? 1 : 0) + clampedLean;
-      pb[o4 + 1] = input.breathePhase ?? 0;
-      pb[o4 + 2] = input.bob ?? 0;
-      pb[o4 + 3] = input.strideAmp ?? 0.65;
+      pb[o4] = (input.hasUmbrella ? 1 : 0) + clampedLean; pb[o4 + 1] = input.breathePhase ?? 0;
+      pb[o4 + 2] = input.bob ?? 0; pb[o4 + 3] = input.strideAmp ?? 0.65;
     }
 
     dy[o4] = input.topHex ? packHexRgb21(input.topHex) : 0;
@@ -794,21 +812,13 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
       const ub = ensureBucket('umbrella');
       if (ub && ub.count < ub.capacity) {
         const ui = ub.count++;
-        const umbScale = scale * (b.entry.rigHeight / 50);
-        writeTransform(ub.mesh, ui, input.x, input.y, input.z, input.yaw, umbScale);
+        writeTransform(ub.mesh, ui, input.x, input.y, input.z, input.yaw, scale * (b.entry.rigHeight / 50));
         const u4 = ui * 4;
-        ub.poseA.array[u4] = 0;
-        ub.poseA.array[u4 + 1] = 0;
-        ub.poseA.array[u4 + 2] = 0;
-        ub.poseA.array[u4 + 3] = 0;
-        ub.poseB.array[u4] = 0;
-        ub.poseB.array[u4 + 1] = input.breathePhase ?? 0;
-        ub.poseB.array[u4 + 2] = input.bob ?? 0;
-        ub.poseB.array[u4 + 3] = input.toneScale ?? 1;
+        ub.poseA.array[u4] = 0; ub.poseA.array[u4 + 1] = 0; ub.poseA.array[u4 + 2] = 0; ub.poseA.array[u4 + 3] = 0;
+        ub.poseB.array[u4] = 0; ub.poseB.array[u4 + 1] = input.breathePhase ?? 0;
+        ub.poseB.array[u4 + 2] = input.bob ?? 0; ub.poseB.array[u4 + 3] = input.toneScale ?? 1;
         ub.dye.array[u4] = packHexRgb21(input.umbrellaHex || input.accentHex || '#c86d51');
-        ub.dye.array[u4 + 1] = 0;
-        ub.dye.array[u4 + 2] = 0;
-        ub.dye.array[u4 + 3] = 0;
+        ub.dye.array[u4 + 1] = 0; ub.dye.array[u4 + 2] = 0; ub.dye.array[u4 + 3] = 0;
       }
     }
     return true;
@@ -821,21 +831,11 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     const i = b.count++;
     writeTransform(b.mesh, i, input.x, input.y, input.z, input.yaw, input.scale ?? 1);
     const o4 = i * 4;
-    const pa = b.poseA.array;
-    const pb = b.poseB.array;
-    const dy = b.dye.array;
-    pa[o4] = input.phase ?? 0;
-    pa[o4 + 1] = input.gaitAmp ?? 0.55;
-    pa[o4 + 2] = input.headYaw ?? 0;
-    pa[o4 + 3] = input.grazePitch ?? 0;
-    pb[o4] = 0;
-    pb[o4 + 1] = input.breathePhase ?? 0;
-    pb[o4 + 2] = input.bob ?? 0;
-    pb[o4 + 3] = input.toneScale ?? 1;
-    dy[o4] = 0;
-    dy[o4 + 1] = 0;
-    dy[o4 + 2] = 0;
-    dy[o4 + 3] = 0;
+    const pa = b.poseA.array, pb = b.poseB.array, dy = b.dye.array;
+    pa[o4] = input.phase ?? 0; pa[o4 + 1] = input.gaitAmp ?? 0.55;
+    pa[o4 + 2] = input.headYaw ?? 0; pa[o4 + 3] = input.grazePitch ?? 0;
+    pb[o4] = 0; pb[o4 + 1] = input.breathePhase ?? 0; pb[o4 + 2] = input.bob ?? 0; pb[o4 + 3] = input.toneScale ?? 1;
+    dy[o4] = 0; dy[o4 + 1] = 0; dy[o4 + 2] = 0; dy[o4 + 3] = 0;
     return true;
   }
 
@@ -846,21 +846,10 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     const i = b.count++;
     writeTransform(b.mesh, i, input.x, input.y, input.z, input.yaw ?? 0, input.scale ?? 1);
     const o4 = i * 4;
-    const pa = b.poseA.array;
-    const pb = b.poseB.array;
-    const dy = b.dye.array;
-    pa[o4] = input.swayPhase ?? 0;
-    pa[o4 + 1] = input.swayAmp ?? 0.04;
-    pa[o4 + 2] = 0;
-    pa[o4 + 3] = 0;
-    pb[o4] = 0;
-    pb[o4 + 1] = input.swayPhase ?? 0;
-    pb[o4 + 2] = 0;
-    pb[o4 + 3] = input.toneScale ?? 1;
-    dy[o4] = input.tintHex ? packHexRgb21(input.tintHex) : 0;
-    dy[o4 + 1] = 0;
-    dy[o4 + 2] = 0;
-    dy[o4 + 3] = 0;
+    const pa = b.poseA.array, pb = b.poseB.array, dy = b.dye.array;
+    pa[o4] = input.swayPhase ?? 0; pa[o4 + 1] = input.swayAmp ?? 0.04; pa[o4 + 2] = 0; pa[o4 + 3] = 0;
+    pb[o4] = 0; pb[o4 + 1] = input.swayPhase ?? 0; pb[o4 + 2] = 0; pb[o4 + 3] = input.toneScale ?? 1;
+    dy[o4] = input.tintHex ? packHexRgb21(input.tintHex) : 0; dy[o4 + 1] = 0; dy[o4 + 2] = 0; dy[o4 + 3] = 0;
     return true;
   }
 
@@ -874,19 +863,13 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
 
   function commitFrame() {
     if (disposed) return { humans: 0, animals: 0, props: 0, drawCalls: 0 };
-    let humans = 0;
-    let animals = 0;
-    let props = 0;
-    let drawCalls = 0;
+    let humans = 0, animals = 0, props = 0, drawCalls = 0;
     const evictCandidates = [];
-
     for (const b of buckets.values()) {
       b.mesh.count = b.count;
       b.mesh.visible = b.count > 0;
       if (b.count === 0) {
-        if (buckets.size > maxActiveBuckets && frameSeq - b.lastUsedFrame > idleEvictFrames) {
-          evictCandidates.push(b);
-        }
+        if (buckets.size > maxActiveBuckets && frameSeq - b.lastUsedFrame > idleEvictFrames) evictCandidates.push(b);
         continue;
       }
       b.lastUsedFrame = frameSeq;
@@ -899,21 +882,15 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
       else if (b.entry.kind === 1) animals += b.count;
       else props += b.count;
     }
-
-    // Evict stale unused archetypes past capacity so infinite walking keeps VRAM bounded
     for (const b of evictCandidates) {
       if (buckets.size <= maxActiveBuckets) break;
       disposeBucket(b);
     }
-
     return { humans, animals, props, drawCalls };
   }
 
   function getStats() {
-    let totalTemplateTriangles = 0;
-    let humanArchetypes = 0;
-    let animalSpecies = 0;
-    let propTypes = 0;
+    let totalTemplateTriangles = 0, humanArchetypes = 0, animalSpecies = 0, propTypes = 0;
     for (const b of buckets.values()) {
       totalTemplateTriangles += b.triangleCount;
       if (b.entry.kind === 0) humanArchetypes++;
@@ -936,21 +913,8 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     disposed = true;
     for (const b of Array.from(buckets.values())) disposeBucket(b);
     buckets.clear();
-    if (atlasInfo.texture && typeof atlasInfo.texture.dispose === 'function') {
-      atlasInfo.texture.dispose();
-    }
+    if (atlasInfo.texture && typeof atlasInfo.texture.dispose === 'function') atlasInfo.texture.dispose();
   }
 
-  return {
-    group,
-    beginFrame,
-    pushHuman,
-    pushAnimal,
-    pushProp,
-    commitFrame,
-    getClipInfo,
-    getArchetypeIds,
-    getStats,
-    dispose
-  };
+  return { group, beginFrame, pushHuman, pushAnimal, pushProp, commitFrame, getClipInfo, getArchetypeIds, getStats, dispose };
 }

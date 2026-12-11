@@ -108,4 +108,4 @@ const totalQuads = entries.reduce((sum, e) => sum + e.layers.reduce((s, l) => s 
 console.log(
   `\nBaked ${entries.length} figure-mode meshes (${totalQuads.toLocaleString()} quads) + ${motionAtlas.clips.length} motion clips in ${((performance.now() - tStart) / 1000).toFixed(1)}s`
 );
-console.log(`Raw PLSF v2: ${(raw.byteLength / 1024).toFixed(1)} KB -> Gzipped: ${(gz.byteLength / 1024).toFixed(1)} KB -> ${out}`);
+console.log(`Raw PLSF v3: ${(raw.byteLength / 1024).toFixed(1)} KB -> Gzipped: ${(gz.byteLength / 1024).toFixed(1)} KB -> ${out}`);

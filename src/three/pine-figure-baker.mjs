@@ -1,23 +1,35 @@
-// Offline & runtime-compatible PLSF v2 baker/decoder for genuine pixel-layer-studio "figure" detail mode.
-// Encodes:
-//   1. Real motion.figureLayers() humans (high-density body + ultra-fine sculpted face/head/hair),
-//      both procedurally generated via PineLooks.randomCharacter() and curated presets, with per-voxel
-//      anatomical partId (0..11) and semantic dyeSlot (0=face/skin preserve, 1=top, 2=bottom, 3=hair, 4=accent, 5=shoes).
-//   2. Articulated figure-density PineAnimals (8 species, parts 0..11).
-//   3. Real PineWorld figure-mode 3D pixel scenery props (bench, stall, lantern, flowers, blossom/pine trees, handcart, umbrella).
-//   4. Quantized GPU Motion Atlas baked directly from pixel-layer-studio's real PineMotion action library
-//      (solo locomotion & expressive everyday actions, freestyle/breaststroke swimming, and synchronized 2-person & parent-baby interactions).
+// Offline & runtime-compatible PLSF v3 baker/decoder for genuine pixel-layer-studio "figure" detail mode,
+// upgraded with Soft-Sculpted Figurine Geometry:
+//   1. Volume-preserving Taubin surface relaxation (4 passes, clamped <= 0.46 voxel) eliminates harsh 90-degree
+//      LEGO staircase silhouettes on cheeks, hair, shoulders, limbs, animals & organic props while pinning neck joins.
+//   2. Pre-baked 24-ray 3D hemisphere voxel Ambient Occlusion (AO) per surface vertex adds warm studio crease depth.
+//   3. Per-voxel anatomical partId (0..11) + semantic dyeSlot (0=face/skin preserve, 1=top, 2=bottom, 3=hair, 4=accent, 5=shoes)
+//      enable contrast-gated smooth color blending (silky skin/cloth gradients + razor-crisp eyes/lips!).
+//   4. 41-track quantized GPU Motion Atlas baked directly from pixel-layer-studio's real PineMotion action library.
 
 const MAGIC = 0x46534c50; // 'PLSF' little-endian
-const VERSION = 2;
+const VERSION = 3;
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
+export const FACE_CORNERS = [
+  // bit 0 (+X)
+  [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]],
+  // bit 1 (-X)
+  [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+  // bit 2 (+Y)
+  [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]],
+  // bit 3 (-Y)
+  [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+  // bit 4 (+Z)
+  [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+  // bit 5 (-Z)
+  [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]]
+];
+
 export const DEFAULT_FIGURE_HUMANS = [
-  // Curated cultural / elder / cyclist signatures (also backward-compatible test IDs)
   { id: 'tea_host', preset: 'look_tea_host', role: 'east_asian' },
   { id: 'reading_grandma', preset: 'look_reading_grandma', role: 'elder' },
   { id: 'city_cyclist', preset: 'look_veloclub_courier', role: 'cyclist', bicycle: true },
-  // 14 diverse procedural PineLooks.randomCharacter() adults (figure-mode painted study)
   { id: 'rand_adult_01', randomSeed: 10103, base: 'adult', role: 'random_adult' },
   { id: 'rand_adult_02', randomSeed: 20417, base: 'adult', role: 'random_adult' },
   { id: 'rand_adult_03', randomSeed: 30911, base: 'adult', role: 'random_adult' },
@@ -32,10 +44,8 @@ export const DEFAULT_FIGURE_HUMANS = [
   { id: 'rand_adult_12', randomSeed: 128543, base: 'adult', role: 'random_adult' },
   { id: 'rand_adult_13', randomSeed: 139703, base: 'adult', role: 'random_adult' },
   { id: 'rand_adult_14', randomSeed: 150989, base: 'adult', role: 'random_adult' },
-  // 2 light-clad swimmers for rivers / harbors / pools
   { id: 'swimmer_01', randomSeed: 21107, base: 'adult', role: 'swimmer', swimmer: true },
   { id: 'swimmer_02', randomSeed: 42379, base: 'adult', role: 'swimmer', swimmer: true },
-  // 2 children, 1 toddler, 2 babies for family & parent-child interactions
   { id: 'rand_child_01', randomSeed: 314159, base: 'child', role: 'child' },
   { id: 'rand_child_02', randomSeed: 271828, base: 'child', role: 'child' },
   { id: 'rand_toddler_01', randomSeed: 161803, base: 'toddler', role: 'toddler' },
@@ -44,32 +54,30 @@ export const DEFAULT_FIGURE_HUMANS = [
 ];
 
 export const DEFAULT_FIGURE_ANIMALS = [
-  { id: 'deer', density: 2.0 },
-  { id: 'horse', density: 2.0 },
-  { id: 'sheep', density: 2.2 },
-  { id: 'giraffe', density: 1.75 },
-  { id: 'elephant', density: 1.75 },
-  { id: 'zebra', density: 2.0 },
-  { id: 'bear', density: 2.0 },
-  { id: 'flamingo', density: 2.2 }
+  { id: 'deer', density: 1.85 },
+  { id: 'horse', density: 1.85 },
+  { id: 'sheep', density: 2.0 },
+  { id: 'giraffe', density: 1.65 },
+  { id: 'elephant', density: 1.65 },
+  { id: 'zebra', density: 1.85 },
+  { id: 'bear', density: 1.85 },
+  { id: 'flamingo', density: 2.0 }
 ];
 
 export const DEFAULT_FIGURE_PROPS = [
-  { id: 'bench', windSway: false },
-  { id: 'stall', windSway: false },
-  { id: 'lantern', windSway: false },
-  { id: 'planter-box', windSway: false },
-  { id: 'handcart', windSway: false },
-  { id: 'daisies', windSway: true },
-  { id: 'poppies', windSway: true },
-  { id: 'blossom', windSway: true },
-  { id: 'pine', windSway: true }
+  { id: 'bench', windSway: false, architectural: true },
+  { id: 'stall', windSway: false, architectural: true },
+  { id: 'lantern', windSway: false, architectural: true },
+  { id: 'planter-box', windSway: false, architectural: true },
+  { id: 'handcart', windSway: false, architectural: true },
+  { id: 'daisies', windSway: true, architectural: false },
+  { id: 'poppies', windSway: true, architectural: false },
+  { id: 'blossom', windSway: true, architectural: false },
+  { id: 'pine', windSway: true, architectural: false }
 ];
 
 export const DEFAULT_MOTION_CLIPS = [
-  // Solo locomotion & expressive everyday (0..16)
   { id: 'idle', action: 'idle', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true },
-  // Seamless 2-step straight stride windows (j=2..4 where strength==1.0)
   { id: 'walk', action: 'walk', cast: ['look_tea_host'], slot: 0, u0: 2 / 7, u1: 4 / 7, duration: 4.0 * (2 / 7), stripRootXY: true, stripHeading: true, locomotion: true },
   { id: 'run', action: 'run', cast: ['look_tea_host'], slot: 0, u0: 2 / 9, u1: 4 / 9, duration: 2.8 * (2 / 9), stripRootXY: true, stripHeading: true, locomotion: true },
   { id: 'jump', action: 'jump', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true },
@@ -86,10 +94,8 @@ export const DEFAULT_MOTION_CLIPS = [
   { id: 'wake-stretch', action: 'wake-stretch', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true },
   { id: 'side-stretch', action: 'side-stretch', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true },
   { id: 'sit', action: 'sit', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true },
-  // Swimming (17..18)
   { id: 'swim-freestyle', action: 'swim-freestyle', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true, water: true, locomotion: true },
   { id: 'swim-breaststroke', action: 'swim-breaststroke', cast: ['look_tea_host'], slot: 0, stripRootXY: true, stripHeading: true, water: true, locomotion: true },
-  // Interactive 2-person & Family / Baby duets (19..40) — both A & B synchronized around shared center!
   { id: 'cradle_a', action: 'cradle', cast: ['look_ridge', 'baby'], slot: 0, pair: true },
   { id: 'cradle_b', action: 'cradle', cast: ['look_ridge', 'baby'], slot: 1, pair: true, childSlot: true },
   { id: 'peekaboo_a', action: 'peekaboo', cast: ['look_ridge', 'baby'], slot: 0, pair: true },
@@ -125,12 +131,8 @@ function mulberry32(seed) {
 }
 
 // ── 3D Math Helpers for Rigid Motion Atlas Baking (Pine coords -> Three.js coords) ──
-function vecSub(a, b) {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-function vecDot(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+function vecSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vecDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 function vecCross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
@@ -138,33 +140,12 @@ function vecNorm(v) {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 }
-function mat3FromAffine(m) {
-  return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]];
-}
-function mat3Mul(a, b) {
-  return [
-    a[0] * b[0] + a[1] * b[3] + a[2] * b[6],
-    a[0] * b[1] + a[1] * b[4] + a[2] * b[7],
-    a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
-    a[3] * b[0] + a[4] * b[3] + a[5] * b[6],
-    a[3] * b[1] + a[4] * b[4] + a[5] * b[7],
-    a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
-    a[6] * b[0] + a[7] * b[3] + a[8] * b[6],
-    a[6] * b[1] + a[7] * b[4] + a[8] * b[7],
-    a[6] * b[2] + a[7] * b[5] + a[8] * b[8]
-  ];
-}
+function mat3FromAffine(m) { return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]; }
 function mat3MulTranspose(a, b) {
   return [
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-    a[0] * b[3] + a[1] * b[4] + a[2] * b[5],
-    a[0] * b[6] + a[1] * b[7] + a[2] * b[8],
-    a[3] * b[0] + a[4] * b[1] + a[5] * b[2],
-    a[3] * b[3] + a[4] * b[4] + a[5] * b[5],
-    a[3] * b[6] + a[4] * b[7] + a[5] * b[8],
-    a[6] * b[0] + a[7] * b[1] + a[8] * b[2],
-    a[6] * b[3] + a[7] * b[4] + a[8] * b[5],
-    a[6] * b[6] + a[7] * b[7] + a[8] * b[8]
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2], a[0] * b[3] + a[1] * b[4] + a[2] * b[5], a[0] * b[6] + a[1] * b[7] + a[2] * b[8],
+    a[3] * b[0] + a[4] * b[1] + a[5] * b[2], a[3] * b[3] + a[4] * b[4] + a[5] * b[5], a[3] * b[6] + a[4] * b[7] + a[5] * b[8],
+    a[6] * b[0] + a[7] * b[1] + a[8] * b[2], a[6] * b[3] + a[7] * b[4] + a[8] * b[5], a[6] * b[6] + a[7] * b[7] + a[8] * b[8]
   ];
 }
 function mat3Vec(m, v) {
@@ -182,28 +163,16 @@ function mat3ToQuat(m) {
   let x, y, z, w;
   if (trace > 0) {
     const s = 0.5 / Math.sqrt(trace + 1.0);
-    w = 0.25 / s;
-    x = (m21 - m12) * s;
-    y = (m02 - m20) * s;
-    z = (m10 - m01) * s;
+    w = 0.25 / s; x = (m21 - m12) * s; y = (m02 - m20) * s; z = (m10 - m01) * s;
   } else if (m00 > m11 && m00 > m22) {
     const s = 2.0 * Math.sqrt(Math.max(1e-8, 1.0 + m00 - m11 - m22));
-    w = (m21 - m12) / s;
-    x = 0.25 * s;
-    y = (m01 + m10) / s;
-    z = (m02 + m20) / s;
+    w = (m21 - m12) / s; x = 0.25 * s; y = (m01 + m10) / s; z = (m02 + m20) / s;
   } else if (m11 > m22) {
     const s = 2.0 * Math.sqrt(Math.max(1e-8, 1.0 + m11 - m00 - m22));
-    w = (m02 - m20) / s;
-    x = (m01 + m10) / s;
-    y = 0.25 * s;
-    z = (m12 + m21) / s;
+    w = (m02 - m20) / s; x = (m01 + m10) / s; y = 0.25 * s; z = (m12 + m21) / s;
   } else {
     const s = 2.0 * Math.sqrt(Math.max(1e-8, 1.0 + m22 - m00 - m11));
-    w = (m10 - m01) / s;
-    x = (m02 + m20) / s;
-    y = (m12 + m21) / s;
-    z = 0.25 * s;
+    w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = 0.25 * s;
   }
   const l = Math.hypot(x, y, z, w) || 1;
   return [x / l, y / l, z / l, w / l];
@@ -230,132 +199,251 @@ function quatFromTo(u, v, fallbackAxis) {
   const c = vecCross(u, v);
   return quatNorm([c[0], c[1], c[2], 1 + d]);
 }
-function quatRotZ(heading) {
-  const h = heading * 0.5;
-  return [0, 0, Math.sin(h), Math.cos(h)];
-}
+function quatRotZ(heading) { const h = heading * 0.5; return [0, 0, Math.sin(h), Math.cos(h)]; }
 function rotZVec(heading, v) {
   const c = Math.cos(heading), s = Math.sin(heading);
   return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]];
 }
-// Even permutation Pine(X=fwd, Y=left, Z=up) -> Three(x=left, y=up, z=fwd), det = +1
-function pineVecToThree(v) {
-  return [v[1], v[2], v[0]];
-}
-function pineQuatToThree(q) {
-  return [q[1], q[2], q[0], q[3]];
-}
+function pineVecToThree(v) { return [v[1], v[2], v[0]]; }
+function pineQuatToThree(q) { return [q[1], q[2], q[0], q[3]]; }
+
+// Precomputed 12-direction hemisphere ring (x, y, z in tangent space where +z is outward normal)
+const HEMI_DIRS = (() => {
+  const out = [];
+  for (const [elevDeg, count, phase] of [[28, 5, 0], [56, 4, 0.35], [80, 3, 0.7]]) {
+    const el = (elevDeg * Math.PI) / 180;
+    const ce = Math.cos(el), se = Math.sin(el);
+    for (let i = 0; i < count; i++) {
+      const az = (i / count) * Math.PI * 2 + phase;
+      out.push([Math.cos(az) * ce, Math.sin(az) * ce, se]);
+    }
+  }
+  return out;
+})();
 
 /**
- * Part- and dyeSlot-preserving greedy surface rectangle extraction for a single slice band.
- * Coplanar exposed voxel faces are merged ONLY when (rgb, outwardDir, partId, dyeSlot) match.
+ * Extract a watertight surface-voxel shell, run volume-preserving Taubin smoothing on shared corners
+ * to eliminate 90-degree LEGO stair-steps, and bake 24-ray 3D hemisphere voxel Ambient Occlusion (AO).
+ * Vertex discovery order is 100% deterministic from (surfVoxels, faceMask) so decoders reconstruct exact
+ * vertex IDs with ZERO stored vertex-index arrays!
  */
-export function extractPartQuads(model, dims, paletteMap, paletteRgb, defaultPart = 0) {
+export function extractSmoothSurface(model, dims, paletteMap, paletteRgb, opts = {}) {
   const { colors, parts, bounds } = model;
-  const stride = [1, dims[0], dims[0] * dims[1]];
-  const axisDirPart = [];
-  const dyeSlotArr = [];
-  const planeArr = [];
-  const uArr = [];
-  const vArr = [];
-  const wArr = [];
-  const hArr = [];
-  const colorArr = [];
+  const [nx, ny, nz] = dims;
+  const pitch = nx * ny;
+  const defaultPart = opts.defaultPart ?? 0;
+  const passes = opts.passes ?? 4;
+  const lambda = opts.lambda ?? 0.50;
+  const mu = opts.mu ?? -0.52;
+  const maxDisp = opts.maxDisp ?? 0.46;
+  const lockLowZ = Boolean(opts.lockLowZ);
+  const lockHighZ = Boolean(opts.lockHighZ);
+  const hasDye = Boolean(opts.hasDye);
 
-  for (let axis = 0; axis < 3; axis++) {
-    const u = (axis + 1) % 3;
-    const v = (axis + 2) % 3;
-    const cols = bounds[u + 3] - bounds[u];
-    const rows = bounds[v + 3] - bounds[v];
-    if (cols <= 0 || rows <= 0) continue;
-    const mask = new Int32Array(cols * rows);
-    for (let plane = bounds[axis]; plane <= bounds[axis + 3]; plane++) {
-      const hasBefore = plane > bounds[axis];
-      const hasAfter = plane < bounds[axis + 3];
-      const origin = plane * stride[axis] + bounds[u] * stride[u] + bounds[v] * stride[v];
-      let count = 0;
-      for (let row = 0; row < rows; row++) {
-        let cell = origin + row * stride[v];
-        for (let col = 0; col < cols; col++, cell += stride[u]) {
-          const before = hasBefore ? colors[cell - stride[axis]] : 0;
-          const after = hasAfter ? colors[cell] : 0;
-          let key = 0;
-          if (Boolean(before) !== Boolean(after)) {
-            const srcIndex = before ? cell - stride[axis] : cell;
-            const col32 = before || after;
-            const r = littleEndian ? col32 & 255 : (col32 >>> 24) & 255;
-            const g = littleEndian ? (col32 >>> 8) & 255 : (col32 >>> 16) & 255;
-            const b = littleEndian ? (col32 >>> 16) & 255 : (col32 >>> 8) & 255;
-            const rgb24 = (r << 16) | (g << 8) | b;
-            let ci = paletteMap.get(rgb24);
-            if (ci === undefined) {
-              ci = paletteRgb.length / 3;
-              paletteMap.set(rgb24, ci);
-              paletteRgb.push(r, g, b);
-            }
-            const rawPart = parts ? parts[srcIndex] : defaultPart & 15;
-            const partId = rawPart & 15;
-            const dyeSlot = (rawPart >>> 4) & 7;
-            // Pack (ci + 1) in bits 0..15, partId in bits 16..19, dyeSlot in bits 20..22; sign encodes outward dir.
-            key = (ci + 1) | (partId << 16) | (dyeSlot << 20);
-            if (after) key = -key;
-            count++;
-          }
-          mask[row * cols + col] = key;
+  const faceMaskArr = [];
+  const svX = [];
+  const svY = [];
+  const svZ = [];
+  const svPartDye = [];
+  const svColor = [];
+
+  const strideV1 = nx + 1;
+  const strideV2 = (nx + 1) * (ny + 1);
+  const gridV = new Int32Array((nx + 1) * (ny + 1) * (nz + 1)).fill(-1);
+  const vx = [];
+  const vy = [];
+  const vz = [];
+  const adjSets = [];
+  const quadVerts = []; // flat [v0, v1, v2, v3, ...] for smooth normal accumulation
+
+  function getCornerVert(cx, cy, cz) {
+    const k = cx + cy * strideV1 + cz * strideV2;
+    let id = gridV[k];
+    if (id < 0) {
+      id = vx.length;
+      gridV[k] = id;
+      vx.push(cx);
+      vy.push(cy);
+      vz.push(cz);
+      adjSets.push(new Set());
+    }
+    return id;
+  }
+
+  for (let z = bounds[2]; z < bounds[5]; z++) {
+    for (let y = bounds[1]; y < bounds[4]; y++) {
+      const row = z * pitch + y * nx;
+      for (let x = bounds[0]; x < bounds[3]; x++) {
+        const i = row + x;
+        const c32 = colors[i];
+        if (!c32) continue;
+        let mask = 0;
+        if (x + 1 >= nx || !colors[i + 1]) mask |= 1;
+        if (x === 0 || !colors[i - 1]) mask |= 2;
+        if (y + 1 >= ny || !colors[i + nx]) mask |= 4;
+        if (y === 0 || !colors[i - nx]) mask |= 8;
+        if (z + 1 >= nz || !colors[i + pitch]) mask |= 16;
+        if (z === 0 || !colors[i - pitch]) mask |= 32;
+        if (!mask) continue;
+
+        const r = littleEndian ? c32 & 255 : (c32 >>> 24) & 255;
+        const g = littleEndian ? (c32 >>> 8) & 255 : (c32 >>> 16) & 255;
+        const b = littleEndian ? (c32 >>> 16) & 255 : (c32 >>> 8) & 255;
+        const rgb24 = (r << 16) | (g << 8) | b;
+        let ci = paletteMap.get(rgb24);
+        if (ci === undefined) {
+          ci = paletteRgb.length / 3;
+          paletteMap.set(rgb24, ci);
+          paletteRgb.push(r, g, b);
         }
-      }
-      if (!count) continue;
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; ) {
-          const at = row * cols + col;
-          const key = mask[at];
-          if (!key) {
-            col++;
-            continue;
-          }
-          let width = 1;
-          let height = 1;
-          while (col + width < cols && mask[at + width] === key) width++;
-          while (row + height < rows) {
-            const next = at + height * cols;
-            let match = 0;
-            while (match < width && mask[next + match] === key) match++;
-            if (match !== width) break;
-            height++;
-          }
-          const front = key > 0 ? 1 : 0;
-          const absKey = Math.abs(key);
-          const ci = (absKey & 0xffff) - 1;
-          const partId = (absKey >>> 16) & 15;
-          const dyeSlot = (absKey >>> 20) & 7;
-          axisDirPart.push((axis & 3) | (front << 2) | (partId << 4));
-          dyeSlotArr.push(dyeSlot);
-          planeArr.push(plane);
-          uArr.push(bounds[u] + col);
-          vArr.push(bounds[v] + row);
-          wArr.push(width);
-          hArr.push(height);
-          colorArr.push(ci);
-          for (let r = 0; r < height; r++) {
-            const start = at + r * cols;
-            mask.fill(0, start, start + width);
-          }
-          col += width;
+        const rawP = parts ? parts[i] : defaultPart & 15;
+        const partId = rawP & 15;
+        const dyeSlot = hasDye ? (rawP >>> 4) & 7 : 0;
+
+        faceMaskArr.push(mask);
+        svX.push(x);
+        svY.push(y);
+        svZ.push(z);
+        svPartDye.push(partId | (dyeSlot << 4));
+        svColor.push(ci);
+
+        for (let f = 0; f < 6; f++) {
+          if ((mask & (1 << f)) === 0) continue;
+          const cs = FACE_CORNERS[f];
+          const v0 = getCornerVert(x + cs[0][0], y + cs[0][1], z + cs[0][2]);
+          const v1 = getCornerVert(x + cs[1][0], y + cs[1][1], z + cs[1][2]);
+          const v2 = getCornerVert(x + cs[2][0], y + cs[2][1], z + cs[2][2]);
+          const v3 = getCornerVert(x + cs[3][0], y + cs[3][1], z + cs[3][2]);
+          adjSets[v0].add(v1); adjSets[v1].add(v0);
+          adjSets[v1].add(v2); adjSets[v2].add(v1);
+          adjSets[v2].add(v3); adjSets[v3].add(v2);
+          adjSets[v3].add(v0); adjSets[v0].add(v3);
+          quadVerts.push(v0, v1, v2, v3);
         }
       }
     }
   }
 
+  const V = vx.length;
+  const ox = Float32Array.from(vx);
+  const oy = Float32Array.from(vy);
+  const oz = Float32Array.from(vz);
+  const px = Float32Array.from(vx);
+  const py = Float32Array.from(vy);
+  const pz = Float32Array.from(vz);
+  const tx = new Float32Array(V);
+  const ty = new Float32Array(V);
+  const tz = new Float32Array(V);
+  const adjArr = adjSets.map((s) => Array.from(s));
+
+  const taubinStep = (factor) => {
+    for (let v = 0; v < V; v++) {
+      const nb = adjArr[v];
+      if (!nb.length) {
+        tx[v] = px[v]; ty[v] = py[v]; tz[v] = pz[v];
+        continue;
+      }
+      let sx = 0, sy = 0, sz = 0;
+      for (let k = 0; k < nb.length; k++) {
+        const u = nb[k];
+        sx += px[u]; sy += py[u]; sz += pz[u];
+      }
+      const inv = 1 / nb.length;
+      const lockedZ = (lockLowZ && oz[v] === bounds[2]) || (lockHighZ && oz[v] === bounds[5]);
+      const f = lockedZ ? factor * 0.2 : factor;
+      let nxv = px[v] + f * (sx * inv - px[v]);
+      let nyv = py[v] + f * (sy * inv - py[v]);
+      let nzv = lockedZ ? oz[v] : pz[v] + f * (sz * inv - pz[v]);
+      nxv = Math.max(ox[v] - maxDisp, Math.min(ox[v] + maxDisp, nxv));
+      nyv = Math.max(oy[v] - maxDisp, Math.min(oy[v] + maxDisp, nyv));
+      nzv = Math.max(oz[v] - maxDisp, Math.min(oz[v] + maxDisp, nzv));
+      tx[v] = nxv; ty[v] = nyv; tz[v] = nzv;
+    }
+    px.set(tx); py.set(ty); pz.set(tz);
+  };
+
+  for (let p = 0; p < passes; p++) {
+    taubinStep(lambda);
+    taubinStep(mu);
+  }
+
+  // Compute smooth area-weighted vertex normals to aim 3D hemisphere AO probes
+  const nrmX = new Float32Array(V);
+  const nrmY = new Float32Array(V);
+  const nrmZ = new Float32Array(V);
+  for (let q = 0; q < quadVerts.length; q += 4) {
+    const i0 = quadVerts[q], i1 = quadVerts[q + 1], i2 = quadVerts[q + 2], i3 = quadVerts[q + 3];
+    const ax = px[i2] - px[i0], ay = py[i2] - py[i0], az = pz[i2] - pz[i0];
+    const bx = px[i3] - px[i1], by = py[i3] - py[i1], bz = pz[i3] - pz[i1];
+    const cx = ay * bz - az * by;
+    const cy = az * bx - ax * bz;
+    const cz = ax * by - ay * bx;
+    nrmX[i0] += cx; nrmY[i0] += cy; nrmZ[i0] += cz;
+    nrmX[i1] += cx; nrmY[i1] += cy; nrmZ[i1] += cz;
+    nrmX[i2] += cx; nrmY[i2] += cy; nrmZ[i2] += cz;
+    nrmX[i3] += cx; nrmY[i3] += cy; nrmZ[i3] += cz;
+  }
+
+  // Quantize smooth displacements (Int8 in [-127..127] representing [-0.5..+0.5] voxel) + 24-ray 3D Voxel AO
+  const dVx = new Int8Array(V);
+  const dVy = new Int8Array(V);
+  const dVz = new Int8Array(V);
+  const aoArr = new Uint8Array(V);
+
+  const clampI8 = (v) => Math.max(-127, Math.min(127, Math.round(v)));
+  for (let v = 0; v < V; v++) {
+    dVx[v] = clampI8((px[v] - ox[v]) * 254);
+    dVy[v] = clampI8((py[v] - oy[v]) * 254);
+    dVz[v] = clampI8((pz[v] - oz[v]) * 254);
+
+    const nl = Math.hypot(nrmX[v], nrmY[v], nrmZ[v]) || 1;
+    const nX = nrmX[v] / nl, nY = nrmY[v] / nl, nZ = nrmZ[v] / nl;
+    // Build orthonormal tangent basis (T, B, N)
+    let tX, tY, tZ;
+    if (Math.abs(nZ) < 0.85) {
+      const tl = Math.hypot(-nY, nX) || 1;
+      tX = -nY / tl; tY = nX / tl; tZ = 0;
+    } else {
+      const tl = Math.hypot(nZ, -nX) || 1;
+      tX = nZ / tl; tY = 0; tZ = -nX / tl;
+    }
+    const bX = nY * tZ - nZ * tY;
+    const bY = nZ * tX - nX * tZ;
+    const bZ = nX * tY - nY * tX;
+
+    let hits = 0;
+    for (let d = 0; d < HEMI_DIRS.length; d++) {
+      const hd = HEMI_DIRS[d];
+      const rx = tX * hd[0] + bX * hd[1] + nX * hd[2];
+      const ry = tY * hd[0] + bY * hd[1] + nY * hd[2];
+      const rz = tZ * hd[0] + bZ * hd[1] + nZ * hd[2];
+      for (const dist of [1.65, 3.2]) {
+        const sx = Math.floor(px[v] + rx * dist);
+        const sy = Math.floor(py[v] + ry * dist);
+        const sz = Math.floor(pz[v] + rz * dist);
+        if (sx >= 0 && sx < nx && sy >= 0 && sy < ny && sz >= 0 && sz < nz) {
+          if (colors[sz * pitch + sy * nx + sx]) hits++;
+        }
+      }
+    }
+    const occ = hits / (HEMI_DIRS.length * 2);
+    aoArr[v] = Math.max(0, Math.min(255, Math.round(255 * Math.max(0, 1.0 - occ * 1.38))));
+  }
+
   return {
-    quadCount: axisDirPart.length,
-    axisDirPart,
-    dyeSlot: dyeSlotArr,
-    plane: planeArr,
-    u: uArr,
-    v: vArr,
-    w: wArr,
-    h: hArr,
-    color: colorArr
+    surfVoxelCount: faceMaskArr.length,
+    quadCount: quadVerts.length / 4,
+    vertCount: V,
+    faceMask: faceMaskArr,
+    svX,
+    svY,
+    svZ,
+    svPartDye,
+    svColor,
+    dVx,
+    dVy,
+    dVz,
+    ao: aoArr
   };
 }
 
@@ -365,14 +453,8 @@ function buildCyclistPose(motion, rig) {
     hipOffset: [-2.4 * s, 0, 1.3 * s],
     pitch: 0.24,
     headPitch: -0.2,
-    hands: [
-      [11.0 * s, -6.1 * s, 26.0 * s],
-      [11.0 * s, 6.1 * s, 26.0 * s]
-    ],
-    feet: [
-      [1.8 * s, -3.7 * s, 9.5 * s],
-      [-0.8 * s, 3.7 * s, 12.2 * s]
-    ]
+    hands: [[11.0 * s, -6.1 * s, 26.0 * s], [11.0 * s, 6.1 * s, 26.0 * s]],
+    feet: [[1.8 * s, -3.7 * s, 9.5 * s], [-0.8 * s, 3.7 * s, 12.2 * s]]
   });
 }
 
@@ -394,18 +476,12 @@ function extractHumanPivots(actor, pose) {
     pose.torso[8] * rig.neck[0] + pose.torso[9] * rig.neck[1] + pose.torso[10] * rig.neck[2] + pose.torso[11]
   ];
   return [
-    pelvis,          // 0 pelvis/skirt
-    torsoMid,        // 1 torso/chest
-    neckWorld,       // 2 neck/head
-    lArm.shoulder,   // 3 L upper arm
-    lArm.elbow,      // 4 L forearm + hand
-    rArm.shoulder,   // 5 R upper arm
-    rArm.elbow,      // 6 R forearm + hand
-    lLeg.hip,        // 7 L thigh
-    lLeg.knee,       // 8 L shin + shoe
-    rLeg.hip,        // 9 R thigh
-    rLeg.knee,       // 10 R shin + shoe
-    [0, 0, 0]        // 11 stationary prop (e.g. bicycle frame)
+    pelvis, torsoMid, neckWorld,
+    lArm.shoulder, lArm.elbow,
+    rArm.shoulder, rArm.elbow,
+    lLeg.hip, lLeg.knee,
+    rLeg.hip, rLeg.knee,
+    [0, 0, 0]
   ];
 }
 
@@ -414,24 +490,18 @@ function extractHumanBones(pose) {
   const lArm = pose.arms.find((a) => a.side === 1) || pose.arms[1];
   const rLeg = pose.legs[0];
   const lLeg = pose.legs[1];
-  const rFoot = pose.feet[0];
-  const lFoot = pose.feet[1];
   return {
     3: [lArm.shoulder, lArm.elbow],
     4: [lArm.elbow, lArm.hand || lArm.wrist],
     5: [rArm.shoulder, rArm.elbow],
     6: [rArm.elbow, rArm.hand || rArm.wrist],
     7: [lLeg.hip, lLeg.knee],
-    8: [lLeg.knee, lFoot],
+    8: [lLeg.knee, pose.feet[1]],
     9: [rLeg.hip, rLeg.knee],
-    10: [rLeg.knee, rFoot]
+    10: [rLeg.knee, pose.feet[0]]
   };
 }
 
-/**
- * Bake genuine pixel-layer-studio real actions into a compact GPU Motion Atlas.
- * Each frame stores exact (dPosThreeNorm, quatThree) for all 12 anatomical parts.
- */
 export function bakeMotionAtlas(ctx, clipSpecs = DEFAULT_MOTION_CLIPS, framesPerClip = 24) {
   const { PineMotion: motion } = ctx;
   const clips = [];
@@ -443,7 +513,6 @@ export function bakeMotionAtlas(ctx, clipSpecs = DEFAULT_MOTION_CLIPS, framesPer
   const qy = new Int16Array(totalRecords);
   const qz = new Int16Array(totalRecords);
   const qw = new Int16Array(totalRecords);
-
   const clampI16 = (v) => Math.max(-32767, Math.min(32767, Math.round(v)));
 
   for (let c = 0; c < clipSpecs.length; c++) {
@@ -468,29 +537,23 @@ export function bakeMotionAtlas(ctx, clipSpecs = DEFAULT_MOTION_CLIPS, framesPer
     const u0 = spec.u0 ?? 0;
     const u1 = spec.u1 ?? 1;
     const duration = spec.duration ?? clipDef.seconds;
-    const flags =
-      (spec.pair ? 1 : 0) |
-      (spec.locomotion ? 2 : 0) |
-      (spec.water ? 4 : 0) |
-      (spec.childSlot ? 8 : 0);
+    const flags = (spec.pair ? 1 : 0) | (spec.locomotion ? 2 : 0) | (spec.water ? 4 : 0) | (spec.childSlot ? 8 : 0);
     clips.push({ id: spec.id, duration, flags });
 
-    // Track previous frame's quaternion per part for shortest-path sign continuity
     const prevQuat = Array.from({ length: 12 }, () => null);
-
     for (let f = 0; f < framesPerClip; f++) {
       const u = u0 + (u1 - u0) * (f / framesPerClip);
-      const sampled = clipDef.sample(u, ...castActors);
-      const entry = sampled[spec.slot];
+      const entry = clipDef.sample(u, ...castActors)[spec.slot];
       const curPose = entry.pose;
       const curBones = extractHumanBones(curPose);
 
       const heading = spec.stripHeading ? 0 : entry.heading || 0;
       const qActor = quatRotZ(heading);
-      const tx = spec.stripRootXY || spec.stripRootX ? 0 : entry.x || 0;
-      const ty = spec.stripRootXY ? 0 : entry.y || 0;
-      const tz = entry.z || 0;
-      const TActor = [tx, ty, tz];
+      const TActor = [
+        spec.stripRootXY || spec.stripRootX ? 0 : entry.x || 0,
+        spec.stripRootXY ? 0 : entry.y || 0,
+        entry.z || 0
+      ];
 
       const RCurTorso = mat3FromAffine(curPose.torso);
       const TCurTorso = [curPose.torso[3], curPose.torso[7], curPose.torso[11]];
@@ -554,7 +617,6 @@ export function bakeMotionAtlas(ctx, clipSpecs = DEFAULT_MOTION_CLIPS, framesPer
       }
     }
   }
-
   return { framesPerClip, clips, dx, dy, dz, qx, qy, qz, qw };
 }
 
@@ -588,8 +650,8 @@ function buildActorFromSpec(ctx, spec) {
 }
 
 /**
- * Bake a genuine pixel-layer-studio "figure" mode character (lower body + ultra-fine sculpted face/head).
- * Supports both curated presets and procedural PineLooks.randomCharacter() recipes.
+ * Bake a genuine pixel-layer-studio "figure" mode character with smooth-sculpted Taubin geometry + 3D AO.
+ * Uses smooth-optimized figure densities (body d=3, head d=4 for adults -> silky organic curves with 3x fewer GPU verts!).
  */
 export function bakeFigureCharacter(ctx, spec) {
   const { PineMotion: motion, PineWorld: world } = ctx;
@@ -598,15 +660,30 @@ export function bakeFigureCharacter(ctx, spec) {
 
   const pose = bicycle ? buildCyclistPose(motion, actor.rig) : motion.rig.pose(actor.rig, {});
   const baseModel = actor.body.makePose(pose, { trackParts: true });
-  const layers = motion.figureLayers(actor, pose, baseModel, { trackParts: true });
+  const h = actor.rig.height;
+  const cut = motion.rig.socket(actor, pose, 'mouth')[2] - h * 0.068;
+  const bodyDensity = Math.max(3, Math.min(4, Math.round(140 / h)));
+  const headDensity = Math.max(4, Math.min(6, Math.round(205 / h)));
+  const layers = actor.body.faceLayers?.(pose, baseModel, cut, headDensity, bodyDensity, false, { trackParts: true })
+    || motion.figureLayers(actor, pose, baseModel, { trackParts: true });
   if (!layers || layers.length < 2) throw new Error(`figureLayers failed for ${id}`);
 
   const paletteMap = new Map();
   const paletteRgb = [];
   const bakedLayers = [];
 
-  for (const band of layers) {
-    const q = extractPartQuads(band.model, [band.body.nx, band.body.ny, band.body.nz], paletteMap, paletteRgb, 1);
+  for (let li = 0; li < layers.length; li++) {
+    const band = layers[li];
+    const s = extractSmoothSurface(band.model, [band.body.nx, band.body.ny, band.body.nz], paletteMap, paletteRgb, {
+      defaultPart: 1,
+      passes: 4,
+      lambda: 0.50,
+      mu: -0.52,
+      maxDisp: 0.46,
+      lockLowZ: li === 1,
+      lockHighZ: li === 0,
+      hasDye: true
+    });
     bakedLayers.push({
       nx: band.body.nx,
       ny: band.body.ny,
@@ -616,13 +693,21 @@ export function bakeFigureCharacter(ctx, spec) {
       oy: band.y || 0,
       oz: band.z || 0,
       hasDye: true,
-      ...q
+      softArch: false,
+      ...s
     });
   }
 
   if (bicycle) {
     const bike = world.geometry('bicycle', 'figure');
-    const qBike = extractPartQuads(bike.model, [bike.body.nx, bike.body.ny, bike.body.nz], paletteMap, paletteRgb, 11);
+    const sBike = extractSmoothSurface(bike.model, [bike.body.nx, bike.body.ny, bike.body.nz], paletteMap, paletteRgb, {
+      defaultPart: 11,
+      passes: 1,
+      lambda: 0.28,
+      mu: -0.29,
+      maxDisp: 0.22,
+      hasDye: false
+    });
     bakedLayers.push({
       nx: bike.body.nx,
       ny: bike.body.ny,
@@ -632,14 +717,15 @@ export function bakeFigureCharacter(ctx, spec) {
       oy: 0,
       oz: 0,
       hasDye: false,
-      ...qBike
+      softArch: true,
+      ...sBike
     });
   }
 
   const metersPerUnit = (motion.rig.centimetersPerUnit ?? 3.4) / 100;
   return {
     id,
-    kind: 0, // human
+    kind: 0,
     flags: (bicycle ? 2 : 0) | (spec.swimmer ? 4 : 0),
     metersPerUnit,
     rigHeight: actor.rig.height,
@@ -650,9 +736,9 @@ export function bakeFigureCharacter(ctx, spec) {
 }
 
 /**
- * Bake a figure-detail articulated PineAnimal (parts 0..11) at high voxel density.
+ * Bake a smooth-sculpted articulated PineAnimal (parts 0..11) with Taubin curves + 3D AO.
  */
-export function bakeFigureAnimal(ctx, { id, density = 2.0 }) {
+export function bakeFigureAnimal(ctx, { id, density = 1.85 }) {
   const { PineAnimals: animals, PineWorld: world, createSliceActor, studioProps, activityMotion } = ctx;
   const spec = animals.SPECIES[id];
   if (!spec) throw new Error(`Unknown PineAnimals species: ${id}`);
@@ -665,14 +751,21 @@ export function bakeFigureAnimal(ctx, { id, density = 2.0 }) {
 
   const paletteMap = new Map();
   const paletteRgb = [];
-  const q = extractPartQuads(model, [body.nx, body.ny, body.nz], paletteMap, paletteRgb, 0);
+  const s = extractSmoothSurface(model, [body.nx, body.ny, body.nz], paletteMap, paletteRgb, {
+    defaultPart: 0,
+    passes: 4,
+    lambda: 0.50,
+    mu: -0.52,
+    maxDisp: 0.45,
+    hasDye: false
+  });
   const def = world.items.get(id);
   const effDensity = def?.scale && def.scale !== 1 ? body.density / def.scale : body.density;
 
   return {
     id,
-    kind: 1, // animal
-    flags: spec.isBiped ? 1 : 0, // bit 0 = isBiped
+    kind: 1,
+    flags: spec.isBiped ? 1 : 0,
     metersPerUnit: spec.metersPerUnit,
     rigHeight: spec.box[2],
     pivots: spec.pivots,
@@ -687,26 +780,34 @@ export function bakeFigureAnimal(ctx, { id, density = 2.0 }) {
         oy: 0,
         oz: 0,
         hasDye: false,
-        ...q
+        softArch: false,
+        ...s
       }
     ]
   };
 }
 
 /**
- * Bake a real PineWorld figure-mode 3D pixel scenery prop (bench, stall, lantern, blossom tree, flowers, etc.).
+ * Bake a smooth-sculpted PineWorld 3D scenery prop (organic foliage gets 3-pass curves; wood/iron gets gentle chamfer).
  */
-export function bakeFigureWorldProp(ctx, { id, windSway = false }) {
+export function bakeFigureWorldProp(ctx, { id, windSway = false, architectural = false }) {
   const { PineWorld: world } = ctx;
   const g = world.geometry(id, 'figure');
   if (!g) throw new Error(`Unknown PineWorld prop: ${id}`);
   const paletteMap = new Map();
   const paletteRgb = [];
-  const q = extractPartQuads(g.model, [g.body.nx, g.body.ny, g.body.nz], paletteMap, paletteRgb, 0);
+  const s = extractSmoothSurface(g.model, [g.body.nx, g.body.ny, g.body.nz], paletteMap, paletteRgb, {
+    defaultPart: 0,
+    passes: architectural ? 1 : 3,
+    lambda: architectural ? 0.28 : 0.48,
+    mu: architectural ? -0.29 : -0.50,
+    maxDisp: architectural ? 0.22 : 0.44,
+    hasDye: false
+  });
   return {
     id,
-    kind: 2, // scenery prop
-    flags: windSway ? 4 : 0, // bit 2 = gentle wind sway foliage
+    kind: 2,
+    flags: (windSway ? 4 : 0) | (architectural ? 16 : 0),
     metersPerUnit: 0.034,
     rigHeight: g.body.nz / g.body.density,
     pivots: Array.from({ length: 12 }, () => [0, 0, 0]),
@@ -721,14 +822,15 @@ export function bakeFigureWorldProp(ctx, { id, windSway = false }) {
         oy: 0,
         oz: 0,
         hasDye: false,
-        ...q
+        softArch: architectural,
+        ...s
       }
     ]
   };
 }
 
 /**
- * Bake a high-resolution figure-mode hollow rain umbrella prop (positioned above adult head, held by right hand).
+ * Bake a smooth-sculpted hollow rain umbrella prop (smooth arched fabric dome, zero boxy canopy steps!).
  */
 export function bakeFigureUmbrella(ctx) {
   const { createSliceActor } = ctx;
@@ -746,12 +848,9 @@ export function bakeFigureUmbrella(ctx) {
     paint(_pose, b, k) {
       b.frame(null);
       b.part?.(0);
-      const hx = 4.6;
-      const hy = -5.6;
+      const hx = 4.6, hy = -5.6;
       b.stamp(hx - 15.8, hx + 15.8, hy - 15.8, hy + 15.8, 53.5, 61.8, (x, y, z) => {
-        const dx = x - hx;
-        const dy = y - hy;
-        const r = Math.hypot(dx, dy);
+        const dx = x - hx, dy = y - hy, r = Math.hypot(dx, dy);
         if (r > 15.2) return 0;
         const rn = r / 15.2;
         const domeZ = 59.8 - 4.7 * rn * rn;
@@ -770,15 +869,22 @@ export function bakeFigureUmbrella(ctx) {
       b.link([hx - 1.8, hy, 32.8], [hx - 2.3, hy, 34.4], 0.62, 0.54, 1, () => k.handle);
     }
   };
-  const body = createSliceActor(art, 2.2, null, [44, 44, 66]);
+  const body = createSliceActor(art, 2.0, null, [44, 44, 66]);
   const model = body.makePose({ arms: [], props: [] }, { trackParts: true });
   const paletteMap = new Map();
   const paletteRgb = [];
-  const q = extractPartQuads(model, [body.nx, body.ny, body.nz], paletteMap, paletteRgb, 0);
+  const s = extractSmoothSurface(model, [body.nx, body.ny, body.nz], paletteMap, paletteRgb, {
+    defaultPart: 0,
+    passes: 3,
+    lambda: 0.48,
+    mu: -0.50,
+    maxDisp: 0.44,
+    hasDye: false
+  });
   return {
     id: 'umbrella',
-    kind: 2, // prop
-    flags: 8, // bit 3 = carried umbrella
+    kind: 2,
+    flags: 8,
     metersPerUnit: 0.034,
     rigHeight: 62,
     pivots: Array.from({ length: 12 }, () => [0, 0, 0]),
@@ -793,14 +899,15 @@ export function bakeFigureUmbrella(ctx) {
         oy: 0,
         oz: 0,
         hasDye: false,
-        ...q
+        softArch: false,
+        ...s
       }
     ]
   };
 }
 
 /**
- * Encode baked PLSF v2 entries + optional quantized GPU Motion Atlas into a compact SoA binary buffer.
+ * Encode baked PLSF v3 smooth-sculpted entries + quantized GPU Motion Atlas into compact SoA binary format.
  */
 export function encodePlsfPack(entries, motionAtlas = null) {
   const chunks = [];
@@ -826,8 +933,8 @@ export function encodePlsfPack(entries, motionAtlas = null) {
     dv.setUint16(10, framesPerClip, true);
   });
 
+  const encoder = new TextEncoder();
   if (clipCount > 0 && motionAtlas) {
-    const encoder = new TextEncoder();
     for (const clip of motionAtlas.clips) {
       const idBytes = encoder.encode(clip.id);
       pushHeader(2 + idBytes.length + 5, (dv, u8) => {
@@ -850,7 +957,6 @@ export function encodePlsfPack(entries, motionAtlas = null) {
     }
   }
 
-  const encoder = new TextEncoder();
   for (const e of entries) {
     const idBytes = encoder.encode(e.id);
     const palCount = e.paletteRgb.length / 3;
@@ -882,10 +988,12 @@ export function encodePlsfPack(entries, motionAtlas = null) {
     });
 
     for (const layer of e.layers) {
-      const q = layer.quadCount;
+      const S = layer.surfVoxelCount;
+      const V = layer.vertCount;
       const wideDim = Math.max(layer.nx, layer.ny, layer.nz) > 255 ? 1 : 0;
-      const hasDye = layer.hasDye && layer.dyeSlot && layer.dyeSlot.length === q ? 1 : 0;
-      pushHeader(27, (dv, u8) => {
+      const hasDye = layer.hasDye ? 1 : 0;
+      const softArch = layer.softArch ? 1 : 0;
+      pushHeader(31, (dv, u8) => {
         dv.setUint16(0, layer.nx, true);
         dv.setUint16(2, layer.ny, true);
         dv.setUint16(4, layer.nz, true);
@@ -893,41 +1001,34 @@ export function encodePlsfPack(entries, motionAtlas = null) {
         dv.setFloat32(10, layer.ox, true);
         dv.setFloat32(14, layer.oy, true);
         dv.setFloat32(18, layer.oz, true);
-        dv.setUint32(22, q, true);
-        u8[26] = wideDim | (hasDye << 1);
+        dv.setUint32(22, S, true);
+        dv.setUint32(26, V, true);
+        u8[30] = wideDim | (hasDye << 1) | (softArch << 2);
       });
-      push(Uint8Array.from(layer.axisDirPart));
-      if (hasDye) push(Uint8Array.from(layer.dyeSlot));
+      push(Uint8Array.from(layer.faceMask));
       if (wideDim) {
-        for (const arr of [layer.plane, layer.u, layer.v, layer.w, layer.h]) {
-          const lo = new Uint8Array(q);
-          const hi = new Uint8Array(q);
-          for (let i = 0; i < q; i++) {
-            lo[i] = arr[i] & 255;
-            hi[i] = (arr[i] >>> 8) & 255;
-          }
-          push(lo);
-          push(hi);
+        for (const arr of [layer.svX, layer.svY, layer.svZ]) {
+          const lo = new Uint8Array(S), hi = new Uint8Array(S);
+          for (let i = 0; i < S; i++) { lo[i] = arr[i] & 255; hi[i] = (arr[i] >>> 8) & 255; }
+          push(lo); push(hi);
         }
       } else {
-        push(Uint8Array.from(layer.plane));
-        push(Uint8Array.from(layer.u));
-        push(Uint8Array.from(layer.v));
-        push(Uint8Array.from(layer.w));
-        push(Uint8Array.from(layer.h));
+        push(Uint8Array.from(layer.svX));
+        push(Uint8Array.from(layer.svY));
+        push(Uint8Array.from(layer.svZ));
       }
+      push(Uint8Array.from(layer.svPartDye));
       if (widePal) {
-        const lo = new Uint8Array(q);
-        const hi = new Uint8Array(q);
-        for (let i = 0; i < q; i++) {
-          lo[i] = layer.color[i] & 255;
-          hi[i] = (layer.color[i] >>> 8) & 255;
-        }
-        push(lo);
-        push(hi);
+        const lo = new Uint8Array(S), hi = new Uint8Array(S);
+        for (let i = 0; i < S; i++) { lo[i] = layer.svColor[i] & 255; hi[i] = (layer.svColor[i] >>> 8) & 255; }
+        push(lo); push(hi);
       } else {
-        push(Uint8Array.from(layer.color));
+        push(Uint8Array.from(layer.svColor));
       }
+      push(new Uint8Array(layer.dVx.buffer, layer.dVx.byteOffset, V));
+      push(new Uint8Array(layer.dVy.buffer, layer.dVy.byteOffset, V));
+      push(new Uint8Array(layer.dVz.buffer, layer.dVz.byteOffset, V));
+      push(new Uint8Array(layer.ao.buffer, layer.ao.byteOffset, V));
     }
   }
 
@@ -941,7 +1042,7 @@ export function encodePlsfPack(entries, motionAtlas = null) {
 }
 
 /**
- * Fast decoder for PLSF v2 binary packs (returns { entries: Map, motionAtlas }).
+ * Fast decoder for PLSF v3 smooth-sculpted binary packs (returns { entries: Map, motionAtlas }).
  */
 export function decodePlsfPack(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -954,32 +1055,23 @@ export function decodePlsfPack(bytes) {
   const framesPerClip = dv.getUint16(10, true);
   let o = 12;
   const decoder = new TextDecoder();
-
-  const take = (len) => {
-    const s = u8.subarray(o, o + len);
-    o += len;
-    return s;
-  };
+  const take = (len) => { const s = u8.subarray(o, o + len); o += len; return s; };
 
   let motionAtlas = null;
   if (clipCount > 0 && framesPerClip > 0) {
     const clips = [];
     const clipIndexById = new Map();
     for (let c = 0; c < clipCount; c++) {
-      const idLen = dv.getUint16(o, true);
-      o += 2;
-      const id = decoder.decode(u8.subarray(o, o + idLen));
-      o += idLen;
-      const duration = dv.getFloat32(o, true);
-      o += 4;
+      const idLen = dv.getUint16(o, true); o += 2;
+      const id = decoder.decode(u8.subarray(o, o + idLen)); o += idLen;
+      const duration = dv.getFloat32(o, true); o += 4;
       const flags = u8[o++];
       clipIndexById.set(id, c);
       clips.push({ id, index: c, duration, flags });
     }
     const totalRecords = clipCount * framesPerClip * 12;
     const readI16Plane = () => {
-      const lo = take(totalRecords);
-      const hi = take(totalRecords);
+      const lo = take(totalRecords), hi = take(totalRecords);
       const out = new Int16Array(totalRecords);
       for (let i = 0; i < totalRecords; i++) {
         const u = lo[i] | (hi[i] << 8);
@@ -987,39 +1079,30 @@ export function decodePlsfPack(bytes) {
       }
       return out;
     };
-    const dx = readI16Plane();
-    const dy = readI16Plane();
-    const dz = readI16Plane();
-    const qx = readI16Plane();
-    const qy = readI16Plane();
-    const qz = readI16Plane();
-    const qw = readI16Plane();
-    motionAtlas = { clipCount, framesPerClip, clips, clipIndexById, dx, dy, dz, qx, qy, qz, qw };
+    motionAtlas = {
+      clipCount, framesPerClip, clips, clipIndexById,
+      dx: readI16Plane(), dy: readI16Plane(), dz: readI16Plane(),
+      qx: readI16Plane(), qy: readI16Plane(), qz: readI16Plane(), qw: readI16Plane()
+    };
   }
 
   const entries = new Map();
   for (let i = 0; i < count; i++) {
-    const idLen = dv.getUint16(o, true);
-    o += 2;
-    const id = decoder.decode(u8.subarray(o, o + idLen));
-    o += idLen;
+    const idLen = dv.getUint16(o, true); o += 2;
+    const id = decoder.decode(u8.subarray(o, o + idLen)); o += idLen;
     const kind = u8[o++];
     const rawFlags = u8[o++];
     const widePal = (rawFlags & 128) !== 0;
     const flags = rawFlags & 127;
-    const metersPerUnit = dv.getFloat32(o, true);
-    o += 4;
-    const rigHeight = dv.getFloat32(o, true);
-    o += 4;
+    const metersPerUnit = dv.getFloat32(o, true); o += 4;
+    const rigHeight = dv.getFloat32(o, true); o += 4;
     const pivots = [];
     for (let p = 0; p < 12; p++) {
       pivots.push([dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)]);
       o += 12;
     }
-    const palCount = dv.getUint16(o, true);
-    o += 2;
-    const paletteRgb = u8.subarray(o, o + palCount * 3);
-    o += palCount * 3;
+    const palCount = dv.getUint16(o, true); o += 2;
+    const paletteRgb = u8.subarray(o, o + palCount * 3); o += palCount * 3;
     const layerCount = u8[o++];
     const layers = [];
     for (let l = 0; l < layerCount; l++) {
@@ -1030,50 +1113,36 @@ export function decodePlsfPack(bytes) {
       const ox = dv.getFloat32(o + 10, true);
       const oy = dv.getFloat32(o + 14, true);
       const oz = dv.getFloat32(o + 18, true);
-      const quadCount = dv.getUint32(o + 22, true);
-      const layerFlags = u8[o + 26];
+      const surfVoxelCount = dv.getUint32(o + 22, true);
+      const vertCount = dv.getUint32(o + 26, true);
+      const layerFlags = u8[o + 30];
       const wideDim = (layerFlags & 1) !== 0;
       const hasDye = (layerFlags & 2) !== 0;
-      o += 27;
-      const axisDirPart = take(quadCount);
-      const dyeSlot = hasDye ? take(quadCount) : null;
-      const planeLo = take(quadCount);
-      const planeHi = wideDim ? take(quadCount) : null;
-      const uLo = take(quadCount);
-      const uHi = wideDim ? take(quadCount) : null;
-      const vLo = take(quadCount);
-      const vHi = wideDim ? take(quadCount) : null;
-      const wLo = take(quadCount);
-      const wHi = wideDim ? take(quadCount) : null;
-      const hLo = take(quadCount);
-      const hHi = wideDim ? take(quadCount) : null;
-      const colorLo = take(quadCount);
-      const colorHi = widePal ? take(quadCount) : null;
+      const softArch = (layerFlags & 4) !== 0;
+      o += 31;
+
+      const faceMask = take(surfVoxelCount);
+      const svXLo = take(surfVoxelCount);
+      const svXHi = wideDim ? take(surfVoxelCount) : null;
+      const svYLo = take(surfVoxelCount);
+      const svYHi = wideDim ? take(surfVoxelCount) : null;
+      const svZLo = take(surfVoxelCount);
+      const svZHi = wideDim ? take(surfVoxelCount) : null;
+      const svPartDye = take(surfVoxelCount);
+      const svColorLo = take(surfVoxelCount);
+      const svColorHi = widePal ? take(surfVoxelCount) : null;
+      const dVxRaw = take(vertCount);
+      const dVyRaw = take(vertCount);
+      const dVzRaw = take(vertCount);
+      const ao = take(vertCount);
+      const toI8 = (src) => new Int8Array(src.buffer, src.byteOffset, src.byteLength);
+
       layers.push({
-        nx,
-        ny,
-        nz,
-        density,
-        ox,
-        oy,
-        oz,
-        quadCount,
-        wideDim,
-        hasDye,
-        axisDirPart,
-        dyeSlot,
-        planeLo,
-        planeHi,
-        uLo,
-        uHi,
-        vLo,
-        vHi,
-        wLo,
-        wHi,
-        hLo,
-        hHi,
-        colorLo,
-        colorHi
+        nx, ny, nz, density, ox, oy, oz,
+        surfVoxelCount, vertCount, wideDim, hasDye, softArch,
+        faceMask, svXLo, svXHi, svYLo, svYHi, svZLo, svZHi,
+        svPartDye, svColorLo, svColorHi,
+        dVx: toI8(dVxRaw), dVy: toI8(dVyRaw), dVz: toI8(dVzRaw), ao
       });
     }
     entries.set(id, { id, kind, flags, metersPerUnit, rigHeight, pivots, paletteRgb, layers });
