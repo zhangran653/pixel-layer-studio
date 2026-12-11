@@ -403,15 +403,18 @@ function paintPixelFaceAndHead(brush, opts = {}) {
 }
 
 function paintRainUmbrella(brush) {
-  // Canopy centered above right shoulder, crook handle meeting raised right hand at [4.2, -5.8, 28.5]
-  brush.line([4.2, -5.8, 27.2], [4.2, -5.8, 53.5], 0.55, INK.wood);
-  brush.box([3.4, -5.8, 27.0], [1.1, 0.6, 0.7], INK.wood);
-  brush.oval([4.2, -5.8, 52.8], [13.2, 13.2, 4.2], (x, y, z) => {
-    if (z < 51.0) return 0;
+  // Trim ribbed canopy held comfortably above head height (~1.92m) with thin hollow dome shell & crook handle
+  brush.line([4.2, -5.8, 28.0], [4.2, -5.8, 56.5], 0.52, INK.wood);
+  brush.box([3.4, -5.8, 27.8], [1.0, 0.55, 0.65], INK.wood);
+  brush.oval([4.2, -5.8, 55.2], [10.4, 10.4, 3.6], (x, y, z) => {
+    if (z < 54.4) return 0;
+    const r = Math.hypot(x - 4.2, y + 5.8);
+    const domeTop = 55.2 + 3.6 * Math.sqrt(Math.max(0, 1 - (r / 10.4) ** 2));
+    if (domeTop - z > 1.35) return 0; // Hollow canopy underside so face & head stay clearly visible!
     const rib = Math.abs(Math.sin(Math.atan2(y + 5.8, x - 4.2) * 4));
-    return rib > 0.92 ? INK.accentDark : z > 54.6 ? INK.accentLight : INK.accent;
-  }, 2.3);
-  brush.line([4.2, -5.8, 55.0], [4.2, -5.8, 57.4], 0.55, INK.steel);
+    return rib > 0.92 ? INK.accentDark : z > 57.6 ? INK.accentLight : INK.accent;
+  }, 2.0);
+  brush.line([4.2, -5.8, 58.6], [4.2, -5.8, 60.6], 0.48, INK.steel);
 }
 
 function makeWalkingHumanSpec(id, variant) {
