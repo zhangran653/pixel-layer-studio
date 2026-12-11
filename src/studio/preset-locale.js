@@ -475,7 +475,8 @@ V领短衫|V-neck top
 书写与数码|Stationery & electronics
 日用与文娱|Household & leisure
 职业器具|Trade tools
-奇幻与科技装置|Fantasy & technology`);
+奇幻与科技装置|Fantasy & technology
+动物与生灵|Animals & wildlife`);
   const scenes = glossary(`
 garden|Spring garden
 pavilion|Rest in the pavilion
@@ -580,7 +581,15 @@ tennis-racket|Strung tennis racket
 tennis-ball|Green tennis ball
 ski-runner|Twin-tip ski
 ski-pole|Ski pole
-swim-lane|Swimming lane`);
+swim-lane|Swimming lane
+deer|Spotted sika deer
+horse|Bay horse
+sheep|Woolly sheep
+giraffe|Reticulated giraffe
+elephant|Savanna elephant
+zebra|Plains zebra
+bear|Brown bear
+flamingo|Roseate flamingo`);
   const actions = glossary(`
 idle|Idle stance
 walk|Walk

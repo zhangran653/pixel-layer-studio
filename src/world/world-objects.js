@@ -11,7 +11,8 @@ const PineWorld = (() => {
     office: '书写与数码',
     home: '日用与文娱',
     trades: '职业器具',
-    wonders: '奇幻与科技装置'
+    wonders: '奇幻与科技装置',
+    animals: '动物与生灵'
   };
   const items = new Map();
   const painters = Object.create(null);
@@ -36,7 +37,13 @@ const PineWorld = (() => {
     night: '404560',
     sand: 'd7b77d',
     stone: '91a49e',
-    stoneJoint: '839790'
+    stoneJoint: '839790',
+    ivory: 'f9f5eb',
+    espresso: '2e2420',
+    fawn: 'c98349',
+    chestnut: '8e4d2d',
+    coral: 'e57d72',
+    slate: '6d777d'
   };
   const materials = Object.fromEntries(
     Object.entries(worldColors).map(([key, value]) => ['world_' + key, value])

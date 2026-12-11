@@ -387,7 +387,15 @@
     lamp: '灯具 书桌',
     shuttle: '飞船 太空',
     pavilion: '古建筑 凉亭',
-    stairs: '楼梯 台阶 上楼 下楼 楼层 平台 露台 二层 二楼'
+    stairs: '楼梯 台阶 上楼 下楼 楼层 平台 露台 二层 二楼',
+    deer: '鹿 梅花鹿 小鹿 森林 野生动物',
+    horse: '马 骏马 小马 草原 骑马',
+    sheep: '羊 绵羊 小羊 牧场 草原',
+    giraffe: '长颈鹿 草原 非洲 野生动物',
+    elephant: '象 大象 非洲象 草原',
+    zebra: '斑马 草原 非洲 条纹',
+    bear: '熊 棕熊 灰熊 森林',
+    flamingo: '火烈鸟 红鹳 飞鸟 水鸟 湿地'
   };
   function catalog() {
     thumbs.disconnect();
