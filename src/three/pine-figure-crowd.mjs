@@ -3,7 +3,7 @@
 // - Reconstructs Taubin-smoothed watertight surfaces with continuous area-weighted vertex normals,
 //   contrast-gated smooth color blending (silky skin/cloth gradients + razor-sharp eyes/lips), and 3D baked AO.
 // - Renders with Soft Clay / Miniature Figurine wrapped-diffuse lighting + warm terminator glow + velvet Fresnel rim.
-// - Plays 41 real pixel-layer-studio actions via WebGL2 RGBA32F DataTexture motion atlas + LRU bucket eviction.
+// - Plays 55 real pixel-layer-studio actions via WebGL2 RGBA32F DataTexture motion atlas + smooth GPU cross-clip pose blending + LRU bucket eviction.
 // - Strictly <= 11 WebGL2 vertex attribute slots (position, normal, color, instanceMatrix[4], aPartDye, iPoseA, iPoseB, iDye).
 import { FACE_CORNERS, decodePlsfPack } from './pine-figure-baker.mjs';
 
@@ -365,6 +365,25 @@ vec3 pineQuatRot(vec4 q, vec3 v) {
   return v + q.w * t + cross(q.xyz, t);
 }
 
+void pineSampleAtlas(int clipIdx, float normU, int part, out vec3 outDPos, out vec4 outQ) {
+  float u = fract(normU);
+  float fFloat = u * float(uAtlasFrames);
+  int f0 = int(floor(fFloat));
+  if (f0 >= uAtlasFrames) f0 = 0;
+  int f1 = f0 + 1;
+  if (f1 >= uAtlasFrames) f1 = 0;
+  float frac = fract(fFloat);
+  int col0 = (f0 * 12 + part) * 2;
+  int col1 = (f1 * 12 + part) * 2;
+  vec4 d0 = texelFetch(uMotionAtlas, ivec2(col0, clipIdx), 0);
+  vec4 q0 = texelFetch(uMotionAtlas, ivec2(col0 + 1, clipIdx), 0);
+  vec4 d1 = texelFetch(uMotionAtlas, ivec2(col1, clipIdx), 0);
+  vec4 q1 = texelFetch(uMotionAtlas, ivec2(col1 + 1, clipIdx), 0);
+  if (dot(q0, q1) < 0.0) q1 = -q1;
+  outQ = normalize(mix(q0, q1, frac));
+  outDPos = mix(d0.xyz, d1.xyz, frac) * uRigScale;
+}
+
 void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
   int packed = int(aPartDye + 0.5);
   int part = packed - (packed / 16) * 16;
@@ -395,23 +414,22 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
 
     if (!isCyclist && uHasAtlas == 1 && iPoseA.x >= -0.5) {
       int clipIdx = int(iPoseA.x + 0.5);
-      float u = fract(iPoseA.y);
-      float fFloat = u * float(uAtlasFrames);
-      int f0 = int(floor(fFloat));
-      if (f0 >= uAtlasFrames) f0 = 0;
-      int f1 = f0 + 1;
-      if (f1 >= uAtlasFrames) f1 = 0;
-      float frac = fract(fFloat);
+      vec3 dPos;
+      vec4 q;
+      pineSampleAtlas(clipIdx, iPoseA.y, part, dPos, q);
 
-      int col0 = (f0 * 12 + part) * 2;
-      int col1 = (f1 * 12 + part) * 2;
-      vec4 d0 = texelFetch(uMotionAtlas, ivec2(col0, clipIdx), 0);
-      vec4 q0 = texelFetch(uMotionAtlas, ivec2(col0 + 1, clipIdx), 0);
-      vec4 d1 = texelFetch(uMotionAtlas, ivec2(col1, clipIdx), 0);
-      vec4 q1 = texelFetch(uMotionAtlas, ivec2(col1 + 1, clipIdx), 0);
-      if (dot(q0, q1) < 0.0) q1 = -q1;
-      vec4 q = normalize(mix(q0, q1, frac));
-      vec3 dPos = mix(d0.xyz, d1.xyz, frac) * uRigScale;
+      // Smooth cross-clip GPU pose blending (iPoseB.x = prevClipIdx, iPoseB.y = prevNorm, iPoseB.z = blendAlpha)
+      if (iPoseB.x >= -0.5 && iPoseB.z < 0.999) {
+        int prevClip = int(iPoseB.x + 0.5);
+        vec3 prevDPos;
+        vec4 prevQ;
+        pineSampleAtlas(prevClip, iPoseB.y, part, prevDPos, prevQ);
+        if (dot(prevQ, q) < 0.0) prevQ = -prevQ;
+        float alpha = clamp(iPoseB.z, 0.0, 1.0);
+        q = normalize(mix(prevQ, q, alpha));
+        dPos = mix(prevDPos, dPos, alpha);
+      }
+
       vec3 piv = uPivots[part];
       pos = piv + dPos + pineQuatRot(q, pos - piv);
       nrm = pineQuatRot(q, nrm);
@@ -429,7 +447,6 @@ void pineApplySkin(inout vec3 pos, inout vec3 nrm) {
           pos = headOrigin + rel;
         }
       }
-      pos.y += iPoseB.z;
       return;
     }
 
@@ -794,8 +811,17 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
     }
 
     if (clipIdx >= 0) {
+      let prevIdx = -1, prevNorm = 0, blendAlpha = 1;
+      if (input.prevClip && input.blendAlpha !== undefined && input.blendAlpha < 0.999) {
+        const pInfo = getClipInfo(input.prevClip);
+        if (pInfo) {
+          prevIdx = pInfo.index;
+          prevNorm = input.prevClipNorm !== undefined ? input.prevClipNorm : 0;
+          blendAlpha = Math.max(0, Math.min(1, input.blendAlpha));
+        }
+      }
       pa[o4] = clipIdx; pa[o4 + 1] = clipNorm; pa[o4 + 2] = input.headYaw ?? 0; pa[o4 + 3] = input.headPitch ?? 0;
-      pb[o4] = 0; pb[o4 + 1] = input.breathePhase ?? 0; pb[o4 + 2] = input.bob ?? 0; pb[o4 + 3] = input.toneScale ?? 1;
+      pb[o4] = prevIdx; pb[o4 + 1] = prevNorm; pb[o4 + 2] = blendAlpha; pb[o4 + 3] = input.toneScale ?? 1;
     } else {
       pa[o4] = -1; pa[o4 + 1] = input.phase ?? 0; pa[o4 + 2] = input.headYaw ?? 0; pa[o4 + 3] = input.headPitch ?? 0;
       const clampedLean = Math.max(-0.35, Math.min(0.35, input.lean ?? 0));

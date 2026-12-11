@@ -18,9 +18,9 @@ async function main() {
   const baker = await import(pathToFileURL(path.join(root, 'src/three/pine-figure-baker.mjs')).href);
   const crowdMod = await import(pathToFileURL(path.join(root, 'src/three/pine-figure-crowd.mjs')).href);
 
-  // 1. Bake Motion Atlas (41 real studio tracks)
+  // 1. Bake Motion Atlas (55 real studio tracks)
   const atlas = baker.bakeMotionAtlas(ctx, baker.DEFAULT_MOTION_CLIPS, 24);
-  assert.ok(atlas.clips.length >= 40);
+  assert.ok(atlas.clips.length >= 55, `expected >= 55 motion clips, got ${atlas.clips.length}`);
   const cradleBIdx = atlas.clips.findIndex((c) => c.id === 'cradle_b');
   assert.ok(cradleBIdx >= 0);
   let maxBabyLift = 0;
@@ -120,7 +120,7 @@ async function main() {
 
   const crowd = crowdMod.createPineFigureCrowd(mockThree, packed, { maxPerArchetype: 16, maxActiveBuckets: 4, idleEvictFrames: 2 });
   crowd.beginFrame();
-  assert.equal(crowd.pushHuman({ archetype: 'rand_adult_01', x: 0, y: 0, z: 0, yaw: 0.4, clip: 'cradle_a', clipTime: 1.5, topHex: '#5a7a62' }), true);
+  assert.equal(crowd.pushHuman({ archetype: 'rand_adult_01', x: 0, y: 0, z: 0, yaw: 0.4, clip: 'cradle_a', clipNorm: 0.52, prevClip: 'peekaboo_a', prevClipNorm: 0.1, blendAlpha: 0.65, topHex: '#5a7a62' }), true);
   assert.equal(crowd.pushHuman({ archetype: 'rand_baby_01', x: 0, y: 0, z: 0, yaw: 0.4, clip: 'cradle_b', clipTime: 1.5 }), true);
   assert.equal(crowd.pushHuman({ archetype: 'tea_host', x: 2, y: 0, z: 1, yaw: 0, hasUmbrella: true }), true);
   assert.equal(crowd.pushAnimal({ species: 'deer', x: -3, y: 0, z: 4, yaw: -0.5 }), true);
@@ -154,6 +154,7 @@ async function main() {
     mesh.material.onBeforeCompile(shader);
     assert.ok(shader.vertexShader.includes('pineApplySkin(pinePos, pineNrm)'));
     assert.ok(shader.vertexShader.includes('vec4 pineApplyDyeVColor(vec4 c)'));
+    assert.ok(shader.vertexShader.includes('pineSampleAtlas('), 'GPU cross-clip blend sampler must be injected');
     assert.ok(shader.fragmentShader.includes('wrappedNL'), 'soft-clay wrapped diffuse must be injected in fragmentShader');
     assert.ok(shader.fragmentShader.includes('rimLight'), 'soft Fresnel rim catchlight must be injected in fragmentShader');
   }
