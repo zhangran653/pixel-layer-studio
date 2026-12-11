@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Bake genuine pixel-layer-studio "figure" detail mode characters + figure-density animals + rain umbrella
-// into a compact gzip-compressed PLSF v1 binary asset for mobile WebGL2 crowd rendering.
+// Bake genuine pixel-layer-studio "figure" detail mode characters (curated + procedural PineLooks.randomCharacter),
+// figure-density PineAnimals, real PineWorld 3D pixel scenery props, and a 41-track GPU Motion Atlas
+// into a compact gzip-compressed PLSF v2 binary asset for mobile WebGL2 crowd rendering.
 //
 // Usage:
 //   node tools/bake-figure-pack.mjs --out /path/to/nearfield-figures.riv
@@ -13,9 +14,13 @@ import zlib from 'node:zlib';
 import {
   DEFAULT_FIGURE_ANIMALS,
   DEFAULT_FIGURE_HUMANS,
+  DEFAULT_FIGURE_PROPS,
+  DEFAULT_MOTION_CLIPS,
   bakeFigureAnimal,
   bakeFigureCharacter,
   bakeFigureUmbrella,
+  bakeFigureWorldProp,
+  bakeMotionAtlas,
   encodePlsfPack
 } from '../src/three/pine-figure-baker.mjs';
 
@@ -46,42 +51,61 @@ const tStart = performance.now();
 const ctx = loadStudioContext();
 const entries = [];
 
-console.log('Baking genuine pixel-layer-studio FIGURE mode characters...');
+console.log(`Baking GPU Motion Atlas (${DEFAULT_MOTION_CLIPS.length} real studio tracks x 24 frames)...`);
+const tAtlas = performance.now();
+const motionAtlas = bakeMotionAtlas(ctx, DEFAULT_MOTION_CLIPS, 24);
+console.log(
+  `  [atlas]  ${motionAtlas.clips.length} clips x ${motionAtlas.framesPerClip} frames x 12 parts (${(performance.now() - tAtlas).toFixed(0)}ms)`
+);
+
+console.log(`Baking genuine pixel-layer-studio FIGURE mode characters (${DEFAULT_FIGURE_HUMANS.length})...`);
 for (const spec of DEFAULT_FIGURE_HUMANS) {
   const t0 = performance.now();
   const entry = bakeFigureCharacter(ctx, spec);
   const quads = entry.layers.reduce((sum, l) => sum + l.quadCount, 0);
   const dims = entry.layers.map((l) => `${l.nx}x${l.ny}x${l.nz}@d${l.density}`).join(' + ');
+  const label = spec.preset ? spec.preset : `rand(${spec.base}:${spec.randomSeed})`;
   console.log(
-    `  [human]  ${spec.id.padEnd(18)} (${spec.preset.padEnd(22)}) ${String(quads).padStart(6)} quads | ${String(entry.paletteRgb.length / 3).padStart(3)} cols | ${dims} (${(performance.now() - t0).toFixed(0)}ms)`
+    `  [human]  ${spec.id.padEnd(16)} (${label.padEnd(22)}) ${String(quads).padStart(6)} quads | ${String(entry.paletteRgb.length / 3).padStart(3)} cols | ${dims} (${(performance.now() - t0).toFixed(0)}ms)`
   );
   entries.push(entry);
 }
 
-console.log('Baking figure-detail PineAnimals...');
+console.log(`Baking figure-detail PineAnimals (${DEFAULT_FIGURE_ANIMALS.length})...`);
 for (const spec of DEFAULT_FIGURE_ANIMALS) {
   const t0 = performance.now();
   const entry = bakeFigureAnimal(ctx, spec);
   const l = entry.layers[0];
   console.log(
-    `  [animal] ${spec.id.padEnd(18)} ${String(l.quadCount).padStart(6)} quads | ${String(entry.paletteRgb.length / 3).padStart(3)} cols | ${l.nx}x${l.ny}x${l.nz}@d${l.density} (${(performance.now() - t0).toFixed(0)}ms)`
+    `  [animal] ${spec.id.padEnd(16)} ${String(l.quadCount).padStart(6)} quads | ${String(entry.paletteRgb.length / 3).padStart(3)} cols | ${l.nx}x${l.ny}x${l.nz}@d${l.density} (${(performance.now() - t0).toFixed(0)}ms)`
+  );
+  entries.push(entry);
+}
+
+console.log(`Baking PineWorld 3D pixel scenery props (${DEFAULT_FIGURE_PROPS.length} + umbrella)...`);
+for (const spec of DEFAULT_FIGURE_PROPS) {
+  const t0 = performance.now();
+  const entry = bakeFigureWorldProp(ctx, spec);
+  const l = entry.layers[0];
+  console.log(
+    `  [prop]   ${spec.id.padEnd(16)} ${String(l.quadCount).padStart(6)} quads | ${String(entry.paletteRgb.length / 3).padStart(3)} cols | ${l.nx}x${l.ny}x${l.nz}@d${l.density.toFixed(2)} (${(performance.now() - t0).toFixed(0)}ms)`
   );
   entries.push(entry);
 }
 
 const umb = bakeFigureUmbrella(ctx);
 console.log(
-  `  [prop]   ${umb.id.padEnd(18)} ${String(umb.layers[0].quadCount).padStart(6)} quads | ${String(umb.paletteRgb.length / 3).padStart(3)} cols`
+  `  [prop]   ${umb.id.padEnd(16)} ${String(umb.layers[0].quadCount).padStart(6)} quads | ${String(umb.paletteRgb.length / 3).padStart(3)} cols`
 );
 entries.push(umb);
 
-const raw = encodePlsfPack(entries);
+const raw = encodePlsfPack(entries, motionAtlas);
 const gz = zlib.gzipSync(raw, { level: 9 });
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, gz);
 
 const totalQuads = entries.reduce((sum, e) => sum + e.layers.reduce((s, l) => s + l.quadCount, 0), 0);
 console.log(
-  `\nBaked ${entries.length} figure-mode meshes (${totalQuads.toLocaleString()} quads) in ${((performance.now() - tStart) / 1000).toFixed(1)}s`
+  `\nBaked ${entries.length} figure-mode meshes (${totalQuads.toLocaleString()} quads) + ${motionAtlas.clips.length} motion clips in ${((performance.now() - tStart) / 1000).toFixed(1)}s`
 );
-console.log(`Raw PLSF: ${(raw.byteLength / 1024).toFixed(1)} KB -> Gzipped: ${(gz.byteLength / 1024).toFixed(1)} KB -> ${out}`);
+console.log(`Raw PLSF v2: ${(raw.byteLength / 1024).toFixed(1)} KB -> Gzipped: ${(gz.byteLength / 1024).toFixed(1)} KB -> ${out}`);

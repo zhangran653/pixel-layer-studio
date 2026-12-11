@@ -29,6 +29,15 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
   for (const name of art.figureLighting?.painted || []) portraitLighting[ink[name]] = 3;
   for (const name of art.figureLighting?.metal || []) if (ink[name]) portraitLighting[ink[name]] = 4;
 
+  const materialDyeSlot = new Uint8Array(palette.length);
+  for (const [name, idx] of Object.entries(ink)) {
+    if (/^(top$|topShade|topStitch|topLight|clothInk\d)/.test(name)) materialDyeSlot[idx] = 1;
+    else if (/^(bottom$|bottomShade|bottomLight|trouserInk\d)/.test(name)) materialDyeSlot[idx] = 2;
+    else if (/^(hair$|hairDark|hairShade|hairRoot|hairLight|hairPlane|strandInk\d)/.test(name)) materialDyeSlot[idx] = 3;
+    else if (/^(accent$|trim|embroidery|petals|hat|bag|leatherInk\d|hairpiece|belt|charm|brooch|gloves)/.test(name)) materialDyeSlot[idx] = 4;
+    else if (/^(shoes?$|shoeShade|shoeLight|hideInk\d)/.test(name)) materialDyeSlot[idx] = 5;
+  }
+
   function paintBottle({base, lip, held}, rightArm, stamp, link) {
     const vector = lip.map((v, i) => v-base[i]);
     const length = Math.hypot(...vector);
@@ -110,7 +119,7 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
       visited[4] = Math.max(visited[4], bottom);
       visited[5] = Math.max(visited[5], high);
       if (parts) {
-        const partId = activePart;
+        const partId = activePart & 15;
         for (let z=low;z<high;z++) {
           const pz=zs[z];
           for (let y=top;y<bottom;y++) {
@@ -119,7 +128,8 @@ function createSliceActor(art, density = 1, accessories = null, box = [40,44,50]
               const color=paint(xs[x],py,pz);
               if (color) {
                 cells[row+x]=color;
-                parts[row+x]=partId;
+                const matIdx = color >= palette.length ? color - smallMouthOffset : color;
+                parts[row+x]=partId | ((materialDyeSlot[matIdx] & 7) << 4);
               }
             }
           }
