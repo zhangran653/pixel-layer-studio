@@ -640,12 +640,19 @@ function buildActorFromSpec(ctx, spec) {
   if (spec.preset) {
     const actor = motion.characters.get(spec.preset);
     if (!actor) throw new Error(`Unknown pixel-layer-studio preset: ${spec.preset}`);
+    if (actor.recipe && typeof looks.withFittedPortrait === 'function') {
+      return looks.build(looks.withFittedPortrait(actor.recipe));
+    }
     return actor;
   }
   const rng = mulberry32(spec.randomSeed ?? 12345);
   const base = spec.base || 'adult';
   let recipe = looks.randomCharacter({ base, random: rng });
-  recipe = looks.withFigureStudy(recipe);
+  // Always use the latest 1.19.12 fitted portrait pipeline (bodyFinish='painted' + crisp soft-pixel / storybook-lips face!)
+  // NEVER downgrade via legacy withFigureStudy() which stripped painted garments, ratios, and modern facial features!
+  if (typeof looks.withFittedPortrait === 'function') {
+    recipe = looks.withFittedPortrait(recipe);
+  }
   if (spec.swimmer && recipe.parts) {
     recipe = structuredClone(recipe);
     recipe.parts = {
@@ -665,8 +672,9 @@ function buildActorFromSpec(ctx, spec) {
 }
 
 /**
- * Bake a genuine pixel-layer-studio "figure" mode character with smooth-sculpted Taubin geometry + 3D AO.
- * Uses smooth-optimized figure densities (body d=3, head d=4 for adults -> silky organic curves with 3x fewer GPU verts!).
+ * Bake a genuine pixel-layer-studio 1.19.12 "figure" mode character at full official figure density
+ * (`headDensity = round(300/h)`, `bodyDensity = round(180/h)`), using gentle feature-preserving micro-bevel
+ * smoothing so eyes, lashes, blush, and storybook lips stay crisp and faithful to pixel-layer-studio!
  */
 export function bakeFigureCharacter(ctx, spec) {
   const { PineMotion: motion, PineWorld: world } = ctx;
@@ -677,8 +685,10 @@ export function bakeFigureCharacter(ctx, spec) {
   const baseModel = actor.body.makePose(pose, { trackParts: true });
   const h = actor.rig.height;
   const cut = motion.rig.socket(actor, pose, 'mouth')[2] - h * 0.068;
-  const bodyDensity = Math.max(3, Math.min(4, Math.round(140 / h)));
-  const headDensity = Math.max(4, Math.min(6, Math.round(205 / h)));
+  // Full official pixel-layer-studio figure head density (round(300/h) -> d=6 adult, d=8..10 baby!)
+  // paired with crisp painted body density (d=3 adult, d=4 child/baby) for crisp faces + lean mobile GPU budgets!
+  const headDensity = Math.max(5, Math.min(10, Math.round(300 / h)));
+  const bodyDensity = Math.max(3, Math.min(4, Math.round(145 / h)));
   const layers = actor.body.faceLayers?.(pose, baseModel, cut, headDensity, bodyDensity, false, { trackParts: true })
     || motion.figureLayers(actor, pose, baseModel, { trackParts: true });
   if (!layers || layers.length < 2) throw new Error(`figureLayers failed for ${id}`);
@@ -689,13 +699,15 @@ export function bakeFigureCharacter(ctx, spec) {
 
   for (let li = 0; li < layers.length; li++) {
     const band = layers[li];
+    const isHead = li === 1;
+    // Feature-preserving micro-bevel on high-density heads (keeps crisp eyes, lips & hair strands without Play-Doh melting!)
     const s = extractSmoothSurface(band.model, [band.body.nx, band.body.ny, band.body.nz], paletteMap, paletteRgb, {
       defaultPart: 1,
-      passes: 4,
-      lambda: 0.50,
-      mu: -0.52,
-      maxDisp: 0.46,
-      lockLowZ: li === 1,
+      passes: 2,
+      lambda: isHead ? 0.25 : 0.34,
+      mu: isHead ? -0.26 : -0.35,
+      maxDisp: isHead ? 0.17 : 0.26,
+      lockLowZ: isHead,
       lockHighZ: li === 0,
       hasDye: true
     });

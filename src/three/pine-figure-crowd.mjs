@@ -82,7 +82,8 @@ export function buildPlsfBufferGeometry(THREE, entry) {
   const pdOut = [];
   const idxOut = [];
 
-  for (const layer of entry.layers) {
+  for (let li = 0; li < entry.layers.length; li++) {
+    const layer = entry.layers[li];
     const {
       nx, ny, nz, density: d, ox, oy, oz,
       surfVoxelCount: S, vertCount: V, softArch,
@@ -212,18 +213,23 @@ export function buildPlsfBufferGeometry(THREE, entry) {
       }
     }
 
-    // 4. Emit deduplicated smooth GPU vertices with contrast-gated color blending + baked 3D AO
+    // 4. Emit deduplicated smooth GPU vertices with exact 8-bit feature-preserving colors + whisper-soft AO
     const qGpuV = new Int32Array(totalFaces * 4);
-    const localKey = new Int32Array(12);
+    const localColor = new Int32Array(12);
+    const localMeta = new Int32Array(12);
     const localGpu = new Int32Array(12);
     const isHuman = entry.kind === 0;
+    const isHumanHead = isHuman && li === 1;
+    // pixel-layer-studio 1.19.12 already hand-paints warm/cool skin & cloth shading; keep AO whisper-soft so faces stay luminous!
+    const aoFloor = isHumanHead ? 0.94 : isHuman ? 0.89 : 0.84;
+    const aoGain = 1.0 - aoFloor;
 
     for (let v = 0; v < V; v++) {
       const start = vStart[v];
       const end = vStart[v + 1];
       if (start === end) continue;
       const deg = end - start;
-      const aoMul = 0.76 + 0.24 * (ao[v] / 255);
+      const aoMul = aoFloor + aoGain * (ao[v] / 255);
       const vx = px3[v], vy = py3[v], vz = pz3[v];
       const snx = nrmX[v], sny = nrmY[v], snz = nrmZ[v];
       let localCount = 0;
@@ -233,7 +239,8 @@ export function buildPlsfBufferGeometry(THREE, entry) {
         const fPD = qPD[f];
         const fSlot = (fPD >>> 4) & 7;
         const fR = qR[f], fG = qG[f], fB = qB[f];
-        const threshold = isHuman && fSlot === 0 ? 66 : softArch ? 52 : 96;
+        // Tight contrast gate on faces (<= 18) keeps eyes, lashes, blush & storybook lips 100% razor-clean!
+        const threshold = isHumanHead && fSlot === 0 ? 18 : isHuman && fSlot === 0 ? 28 : softArch ? 36 : 56;
 
         let sumR = fR, sumG = fG, sumB = fB, cnt = 1;
         for (let j = start; j < end; j++) {
@@ -261,11 +268,12 @@ export function buildPlsfBufferGeometry(THREE, entry) {
           archDirTag = (Math.round((fnx + 1) * 3) << 4) | (Math.round((fny + 1) * 3) << 2) | Math.round((fnz + 1) * 3);
         }
 
-        // Quantize to 6-bit RGB + partDye for fast deduplication
-        const key = ((br >> 2) << 18) | ((bg >> 2) << 12) | ((bb >> 2) << 6) | (fPD & 63) ^ (archDirTag << 24);
+        // Exact 8-bit RGB + partDye deduplication (zero 6-bit banding on delicate skin gradients!)
+        const colorKey = (br << 16) | (bg << 8) | bb;
+        const metaKey = (fPD & 255) | (archDirTag << 8);
         let gpuIdx = -1;
         for (let m = 0; m < localCount; m++) {
-          if (localKey[m] === key) { gpuIdx = localGpu[m]; break; }
+          if (localColor[m] === colorKey && localMeta[m] === metaKey) { gpuIdx = localGpu[m]; break; }
         }
         if (gpuIdx < 0) {
           gpuIdx = pdOut.length;
@@ -282,7 +290,8 @@ export function buildPlsfBufferGeometry(THREE, entry) {
           );
           pdOut.push((fPD & 15) + fSlot * 16);
           if (localCount < 12) {
-            localKey[localCount] = key;
+            localColor[localCount] = colorKey;
+            localMeta[localCount] = metaKey;
             localGpu[localCount] = gpuIdx;
             localCount++;
           }
@@ -606,6 +615,28 @@ vec3 pineApplyDyeVColor(vec3 c) { return pineShadeRgb(c); }
 vec4 pineApplyDyeVColor(vec4 c) { return vec4(pineShadeRgb(c.rgb), c.a); }
 `;
 
+const GLSL_HUMAN_STUDIO_LAMBERT = /* glsl */ `
+varying vec3 vViewPosition;
+struct LambertMaterial {
+  vec3 diffuseColor;
+  float specularStrength;
+};
+void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  // pixel-layer-studio 1.19.12 already paints analytic 3D cheek, nose, hair & cloth shading into vertex colors;
+  // ultra-gentle directional weighting (0.82..1.0) eliminates voxel-staircase normal ripples on cheeks while preserving full world day/dusk/night light tint!
+  float halfNL = saturate( dot( geometryNormal, directLight.direction ) * 0.5 + 0.5 );
+  float studioNL = 0.82 + 0.18 * halfNL;
+  reflectedLight.directDiffuse += studioNL * 0.86 * directLight.color * BRDF_Lambert( material.diffuseColor );
+  float fresnel = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.2 );
+  reflectedLight.indirectDiffuse += fresnel * 0.06 * directLight.color * material.diffuseColor * 0.32;
+}
+void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.indirectDiffuse += irradiance * 1.28 * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Lambert
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
+`;
+
 const GLSL_SOFT_CLAY_LAMBERT = /* glsl */ `
 varying vec3 vViewPosition;
 struct LambertMaterial {
@@ -614,17 +645,17 @@ struct LambertMaterial {
 };
 void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   float rawNL = dot( geometryNormal, directLight.direction );
-  float wrappedNL = clamp( ( rawNL + 0.38 ) / 1.38, 0.0, 1.0 );
-  float softNL = mix( wrappedNL, wrappedNL * wrappedNL, 0.14 );
-  float sssBand = pow( clamp( 1.0 - abs( rawNL ), 0.0, 1.0 ), 2.2 ) * 0.09;
-  vec3 irradiance = ( softNL + sssBand * vec3( 1.08, 0.96, 0.86 ) ) * directLight.color;
+  float wrappedNL = clamp( ( rawNL + 0.52 ) / 1.52, 0.0, 1.0 );
+  float softNL = mix( wrappedNL, wrappedNL * wrappedNL, 0.10 );
+  float sssBand = pow( clamp( 1.0 - abs( rawNL ), 0.0, 1.0 ), 2.2 ) * 0.07;
+  vec3 irradiance = ( softNL + sssBand * vec3( 1.06, 0.96, 0.88 ) ) * directLight.color;
   reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
-  float fresnel = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.75 );
-  float rimLight = fresnel * ( 0.09 + 0.14 * saturate( rawNL * 0.5 + 0.5 ) );
-  reflectedLight.indirectDiffuse += rimLight * directLight.color * material.diffuseColor * 0.42;
+  float fresnel = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.9 );
+  float rimLight = fresnel * ( 0.08 + 0.11 * saturate( rawNL * 0.5 + 0.5 ) );
+  reflectedLight.indirectDiffuse += rimLight * directLight.color * material.diffuseColor * 0.36;
 }
 void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
-  reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+  reflectedLight.indirectDiffuse += irradiance * 1.18 * BRDF_Lambert( material.diffuseColor );
 }
 #define RE_Direct RE_Direct_Lambert
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
@@ -668,7 +699,7 @@ objectNormal = normalize(pineNrm);
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_lambert_pars_fragment>',
-      GLSL_SOFT_CLAY_LAMBERT
+      rigKind === 0 ? GLSL_HUMAN_STUDIO_LAMBERT : GLSL_SOFT_CLAY_LAMBERT
     );
   };
 
@@ -696,7 +727,8 @@ export function createPineFigureCrowd(THREE, plsfBytes, options = {}) {
   const maxActiveBuckets = options.maxActiveBuckets ?? 26;
   const idleEvictFrames = options.idleEvictFrames ?? 360;
   const castShadow = options.castShadow ?? true;
-  const receiveShadow = options.receiveShadow ?? true;
+  // Default receiveShadow=false so coarse world shadow maps never paint black self-shadowing acne on faces!
+  const receiveShadow = options.receiveShadow ?? false;
   const { entries, motionAtlas } = decodePlsfPack(plsfBytes);
   const atlasInfo = buildMotionAtlasTexture(THREE, motionAtlas);
 

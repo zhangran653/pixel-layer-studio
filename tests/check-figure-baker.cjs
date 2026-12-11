@@ -155,8 +155,11 @@ async function main() {
     assert.ok(shader.vertexShader.includes('pineApplySkin(pinePos, pineNrm)'));
     assert.ok(shader.vertexShader.includes('vec4 pineApplyDyeVColor(vec4 c)'));
     assert.ok(shader.vertexShader.includes('pineSampleAtlas('), 'GPU cross-clip blend sampler must be injected');
-    assert.ok(shader.fragmentShader.includes('wrappedNL'), 'soft-clay wrapped diffuse must be injected in fragmentShader');
-    assert.ok(shader.fragmentShader.includes('rimLight'), 'soft Fresnel rim catchlight must be injected in fragmentShader');
+    assert.ok(
+      shader.fragmentShader.includes('studioNL') || shader.fragmentShader.includes('wrappedNL'),
+      'studio/soft-clay wrapped diffuse must be injected in fragmentShader'
+    );
+    assert.ok(shader.fragmentShader.includes('fresnel'), 'soft Fresnel rim catchlight must be injected in fragmentShader');
   }
 
   for (let f = 0; f < 4; f++) {
